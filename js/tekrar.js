@@ -41,7 +41,17 @@
       malzeme: { buton: 1, led: 1, r220: 1, r10k: 1 },
       gorev: ["Butonu breadboard'un ortasındaki oluğun ÜSTÜNE tak.", "LED'i ve 220Ω direnci tak; LED'in uzun bacağı (+) dirence, direnç Arduino'nun 12 numaralı pinine gitsin.", "Butonun bir tarafı 5V'a, çapraz bacağı Arduino'nun 2 numaralı pinine gitsin; aynı taraftan 10kΩ direnç GND'ye inşin.", "Arduino 5V'u + hatta, GND'yi − hatta bağla.", "⚡ Kodu yükle'ye bas, sonra butona basarak dene."],
       kontrol: kontrol8,
-      calis: (G) => { const d2 = G.oku("D2"); G.yaz("D12", d2); G.seri(d2 === null ? (Math.random() < .5 ? 1 : 0) : d2); }
+      calis: (G) => { const d2 = G.oku("D2"); G.yaz("D12", d2); G.seri(d2 === null ? (Math.random() < .5 ? 1 : 0) : d2); },
+      dene: "Şimdi butona (BAS) basılı tut: LED yanıyor mu? Bırakınca sönüyor mu?", basari: "Butona basınca LED yandı, bırakınca söndü.", seriNot: "Kod 2. pini okuyup buraya yazar: basılıysa 1, değilse 0."
+    },
+    9: {
+      ad: "Gece lambası (LDR)", hedef: "Ortam kararınca LED kendiliğinden yansın, aydınlıkta sönsün.",
+      malzeme: { ldr: 1, r10k: 1, led: 1, r220: 1 },
+      gorev: ["LDR'yi (ışık sensörü) breadboard'a tak: iki bacağı iki farklı sütuna gelsin.", "LDR'nin bir bacağının sütunu 5V'a (+ hat), öbür bacağının sütunu Arduino'nun A0 pinine gitsin.", "A0'a giden sütundan 10kΩ direnç GND'ye (− hat) insin. (LDR ve 10kΩ birlikte gerilim bölücü olur.)", "LED'i ve 220Ω direnci tak: LED'in uzun bacağı (+) direnç üzerinden 12 numaralı pine, kısa bacağı (−) GND'ye.", "Arduino 5V'u + hatta, GND'yi − hatta bağla.", "⚡ Kodu yükle'ye bas, sonra ☀️ ortam ışığını azaltıp artırarak dene."],
+      kontrol: kontrol9, isik: true,
+      calis: (G) => { const v = G.analog("A0"); G.yaz("D12", v < 300 ? 1 : 0); G.seri("Isik: " + v); },
+      tamam: (S, yanik) => { if (S.isik < 30 && yanik) S.g1 = true; if (S.isik > 70 && !yanik) S.g2 = true; return S.g1 && S.g2; },
+      dene: "Şimdi ☀️ Ortam ışığı sürgüsünü sola çek (oda kararsın): LED yanıyor mu? Sağa çekince sönüyor mu?", basari: "Oda kararınca LED yandı, aydınlanınca söndü. Gece lamban çalışıyor!", seriNot: "Kod A0'dan ışığı okur (0–1023) ve yazar: aydınlıkta büyük, karanlıkta küçük. 300'ün altı karanlık sayılır."
     }
   };
 
@@ -50,10 +60,10 @@
   const SUNUCU = !!(window.google && google.script && google.script.run);
   const sunucu = (fn, ...a) => new Promise((ok, red) => { if (!SUNUCU) return red(new Error("sunucu yok")); google.script.run.withSuccessHandler(ok).withFailureHandler(red)[fn](...a); });
   const q = new URLSearchParams(location.search), HN = +window.TEKRAR_H || +q.get("h") || 0, HD = TEKRAR[HN];
-  const ogr = oku("tekrar.ogrenci", null);
-  const KAYIT = "tekrar.devre." + HN + "." + (ogr ? ogr.kod || ogr.ad : "");
+  let ogr = oku("tekrar.ogrenci", null);
+  let KAYIT = "tekrar.devre." + HN + "." + (ogr ? ogr.kod || ogr.ad : "");
   const kayitGonder = (olay, ek = {}) => { if (SUNUCU && ogr && ogr.kod) sunucu("kayit", Object.assign({ kod: ogr.kod, hafta: HN, olay, deneme: S.yuklendi, ipucu: S.ipucu }, ek)).catch(() => {}); };
-  let S = { el: oku(KAYIT, []), mod: "kablo", renk: "kirmizi", bekle: null, sec: null, basili: false, calisiyor: false, yuklendi: 0, ipucu: 0, vurgu: [], led: {}, bitti: false };
+  let S = { el: oku(KAYIT, []), mod: "kablo", renk: "kirmizi", bekle: null, sec: null, basili: false, calisiyor: false, yuklendi: 0, ipucu: 0, vurgu: [], led: {}, bitti: false, isik: 80 };
   const RENKLER = { kirmizi: "#e03131", siyah: "#2b2b2b", turuncu: "#fd7e14", sari: "#fcc419", yesil: "#2f9e44", mavi: "#1c7ed6", mor: "#7048e8", beyaz: "#f1f3f5" };
   const kaydet = () => yazK(KAYIT, S.el);
 
@@ -109,6 +119,10 @@
         else if (ac.r && ac.r.deg !== "10kΩ") ekle("2. pin ile GND arasındaki direnç 10kΩ olmalı (kahverengi-siyah-turuncu). Şu an 220Ω takılı.", [S.el.indexOf(ac.r)]);
         else if (!ac.r) ekle("2 numaralı pin doğrudan GND'ye bağlı: butona basınca kısa devre olur. Arada 10kΩ direnç olmalı.", ["U:D2"]); }
     }
+    ledKontrol(N, ekle, L);
+    return H_;
+  }
+  function ledKontrol(N, ekle, L) {
     if (L) {
       const li = S.el.indexOf(L);
       if (N.ayni(L.a, L.k)) ekle("LED'in iki bacağı aynı sütunda (ya da aynı hatta): bacaklar içeriden birleşiyor, LED yanmaz. Bacakları yan yana iki farklı sütuna tak.", [li]);
@@ -125,7 +139,49 @@
         }
       }
     }
+  }
+
+  // ---------- 9. hafta kontrolü: LDR gerilim bölücü + LED ----------
+  function kontrol9() {
+    const H_ = [], N = ag(false);
+    const ekle = (m, v = []) => H_.push({ m, v });
+    if (N.ayni("U:5V", "U:GND")) { ekle("⚠️ KISA DEVRE: 5V ile GND birbirine bağlı! Gerçek devrede Arduino zarar görür. Kırmızı (5V) ve siyah (GND) kablolarını kontrol et.", kabloIdx((e) => N.ayni(e.a, "U:5V"))); return H_; }
+    if (!kartaDokunuyor(N, "5V")) ekle("Arduino'nun 5V pini breadboard'a bağlı değil. 5V'tan + (kırmızı çizgili) hatta bir kablo tak.", ["U:5V"]);
+    if (!kartaDokunuyor(N, "GND1") && !kartaDokunuyor(N, "GND2") && !kartaDokunuyor(N, "GND3")) ekle("Arduino'nun GND pini breadboard'a bağlı değil. GND'den − (mavi çizgili) hatta bir kablo tak.", ["U:GND1"]);
+    const D = elemanlar("ldr")[0], L = elemanlar("led")[0], eksik = [];
+    if (!D) eksik.push("LDR"); if (!L) eksik.push("LED"); if (!direncler("220Ω").length) eksik.push("220Ω direnç"); if (!direncler("10kΩ").length) eksik.push("10kΩ direnç");
+    if (eksik.length) ekle(`Malzeme kutusunda takılmamış parça var: ${eksik.join(", ")}.`);
+    if (D) {
+      const di = S.el.indexOf(D);
+      if (N.ayni(D.a, D.b)) ekle("LDR'nin iki bacağı aynı sütunda (ya da aynı hatta): bacaklar içeriden birleşiyor, LDR devre dışı kalıyor. Bacakları iki farklı sütuna tak.", [di]);
+      else {
+        const a5 = N.ayni(D.a, "U:5V") ? D.a : N.ayni(D.b, "U:5V") ? D.b : null, aG = N.ayni(D.a, "U:GND") ? D.a : N.ayni(D.b, "U:GND") ? D.b : null;
+        const aA = N.ayni(D.a, "U:A0") ? D.a : N.ayni(D.b, "U:A0") ? D.b : null, ters = aA && aG && !a5;
+        if (!aA) { const obur = a5 === D.a ? D.b : D.a, yanlis = pinleri(N, obur).filter((x) => /^D\d|^A\d/.test(x));
+          ekle(yanlis.length ? `LDR'nin bir bacağı Arduino'nun ${/^A/.test(yanlis[0]) ? yanlis[0] + " pinine" : pinAd(yanlis[0]) + "ine"} gidiyor; A0 pinine gitmeli (kartın altında, analog pinlerin ilki).` : "LDR'nin bir bacağının sütunu Arduino'nun A0 pinine bağlı değil. O sütundan A0'a kablo tak (kartın altında, analog pinler).", [obur, "U:A0"]); }
+        if (ters) ekle("LDR ile 10kΩ direnç YER DEĞİŞTİRMİŞ: LDR GND'ye, 10kΩ 5V'a bağlı. Böyle olunca LED aydınlıkta yanar, karanlıkta söner. LDR 5V tarafında, 10kΩ GND tarafında olmalı.", [di]);
+        else if (aA && !a5) ekle("LDR'nin öbür bacağı 5V'a bağlı değil. LDR'nin A0'a gitmeyen bacağının sütunundan + hatta kablo tak.", [aA === D.a ? D.b : D.a]);
+        if (aA && !ters) { const g = yol(N, "U:A0", "U:GND");
+          if (N.ayni("U:A0", "U:5V")) ekle("A0 doğrudan 5V'a bağlı: LDR arada değil, hep 1023 okunur.", ["U:A0"]);
+          else if (!g) ekle("A0 pini GND'ye 10kΩ direnç üzerinden bağlı değil. A0'ın sütunundan 10kΩ direnci − hatta tak; yoksa A0 boşta kalır, okunan değer rastgele zıplar.", ["U:A0"]);
+          else if (!g.r) ekle("A0 doğrudan GND'ye bağlı: hep 0 okunur, LED hiç sönmez. Arada 10kΩ direnç olmalı.", ["U:A0"]);
+          else if (g.r.deg !== "10kΩ") ekle("A0 ile GND arasındaki direnç 10kΩ olmalı (kahverengi-siyah-turuncu). Şu an 220Ω takılı.", [S.el.indexOf(g.r)]); }
+      }
+    }
+    ledKontrol(N, ekle, L);
     return H_;
+  }
+  // analog pinin değeri: 5V ile GND arasındaki iki parçanın (LDR / direnç) bölücüsünden
+  function analogOku(pin) {
+    const N = ag(false), P_ = "U:" + pin, k = N.kok(P_);
+    if (N.ayni(P_, "U:5V")) return 1023; if (N.ayni(P_, "U:GND")) return 0;
+    const rLdr = 1000 * Math.pow(100, 1 - S.isik / 100);
+    const parca = S.el.filter((e) => e.t === "r" || e.t === "ldr"), ohm = (e) => e.t === "ldr" ? rLdr : e.deg === "10kΩ" ? 10000 : 220;
+    const bul = (hedef) => { const kh = N.kok(hedef); for (const e of parca) { const ka = N.kok(e.a), kb = N.kok(e.b); if ((ka === k && kb === kh) || (kb === k && ka === kh)) return ohm(e); } return null; };
+    const ust = bul("U:5V"), alt = bul("U:GND");
+    if (ust == null && alt == null) return Math.floor(300 + Math.random() * 400);
+    if (ust == null) return Math.floor(Math.random() * 30); if (alt == null) return 1000 + Math.floor(Math.random() * 23);
+    return Math.max(0, Math.min(1023, Math.round(1023 * alt / (ust + alt) + (Math.random() * 6 - 3))));
   }
   const kabloIdx = (f) => S.el.map((e, i) => e.t === "kablo" && f(e) ? i : -1).filter((i) => i >= 0);
   const butonIdx = () => S.el.map((e, i) => e.t === "buton" ? i : -1).filter((i) => i >= 0);
@@ -148,11 +204,14 @@
   let dongu = null, seriSay = 0;
   function calistir() {
     const cik = {};
-    const G = { oku: pinOku, yaz: (p, v) => { cik[p] = v === null ? (Math.random() < .5 ? 1 : 0) : v; }, seri: (v) => { if (++seriSay % 4 === 0) seriYaz(String(v)); } };
+    const G = { oku: pinOku, analog: analogOku, yaz: (p, v) => { cik[p] = v === null ? (Math.random() < .5 ? 1 : 0) : v; }, seri: (v) => { if (++seriSay % 4 === 0) seriYaz(String(v)); } };
     HD.calis(G);
     S.led = ledler(cik); ciz();
-    if (S.hatasiz && S.basili && Object.values(S.led).some(Boolean)) S.gordu = true;
-    if (S.hatasiz && S.gordu && !S.basili && !Object.values(S.led).some(Boolean) && !S.bitti) { S.bitti = true; bitir(); }
+    if (HD.isik) { const v = analogOku("A0"); $("#isikDeger").textContent = `A0 = ${v} → ${v < 300 ? "karanlık: LED yanmalı" : "aydınlık: LED sönük kalmalı"}`; }
+    const yanik = Object.values(S.led).some(Boolean);
+    if (HD.tamam) { if (S.hatasiz && !S.bitti && HD.tamam(S, yanik)) { S.bitti = true; bitir(); } return; }
+    if (S.hatasiz && S.basili && yanik) S.gordu = true;
+    if (S.hatasiz && S.gordu && !S.basili && !yanik && !S.bitti) { S.bitti = true; bitir(); }
   }
   function seriYaz(t) { const s = $("#seri"); s.textContent = (s.textContent + t + "\n").split("\n").slice(-40).join("\n"); s.scrollTop = 1e9; }
 
@@ -181,6 +240,8 @@
     noktalar.forEach((p) => { const [x, y] = xy(p); s += `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" rx="2" fill="#868e96"/>`; });
     // elemanlar
     S.el.forEach((e, i) => { s += `<g data-e="${i}" class="${S.vurgu.includes(i) ? "vurgu-hata" : ""}">${elemanCiz(e, i)}</g>`; });
+    // ortam ışığı: oda kararınca sahne gölgelenir
+    if (HD.isik && S.calisiyor && S.isik < 100) s += `<rect width="${W}" height="${H}" fill="#0b1026" opacity="${((100 - S.isik) / 100 * .55).toFixed(2)}" pointer-events="none"/><text x="${W - 20}" y="${H - 16}" text-anchor="end" font-size="40" pointer-events="none">${S.isik < 30 ? "🌙" : S.isik < 70 ? "⛅" : "☀️"}</text>`;
     // bekleyen ilk uç
     if (S.bekle) { const [x, y] = xy(S.bekle); s += `<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#f08c00" stroke-width="4"/>`; }
     // hata vurguları (nokta)
@@ -192,14 +253,16 @@
     $("#sahne").innerHTML = s;
   }
   function kutu() {
-    const M = HD.malzeme, kalan = { buton: M.buton - elemanlar("buton").length, led: M.led - elemanlar("led").length, r220: M.r220 - direncler("220Ω").length, r10k: M.r10k - direncler("10kΩ").length };
+    const M = HD.malzeme, kalan = { buton: (M.buton || 0) - elemanlar("buton").length, ldr: (M.ldr || 0) - elemanlar("ldr").length, led: (M.led || 0) - elemanlar("led").length, r220: (M.r220 || 0) - direncler("220Ω").length, r10k: (M.r10k || 0) - direncler("10kΩ").length };
     let s = `<rect x="630" y="20" width="350" height="280" rx="14" fill="#fff" stroke="#ced4da" stroke-width="2"/><text x="805" y="46" text-anchor="middle" font-size="16" font-weight="800" fill="#212529">Malzeme kutusu · dokun, sonra tak</text>`;
     const kart = (id, x, y, ad, cizim) => { const n = kalan[id], sec = S.mod === id;
       return `<g data-k="${id}" style="cursor:${n > 0 ? "pointer" : "default"}" opacity="${n > 0 ? 1 : .35}"><rect x="${x}" y="${y}" width="160" height="104" rx="10" fill="${sec ? "#e6fcf5" : "#f8f9fa"}" stroke="${sec ? "#0b7a55" : "#dee2e6"}" stroke-width="${sec ? 3 : 1.5}"/>${cizim(x + 80, y + 44)}<text x="${x + 80}" y="${y + 94}" text-anchor="middle" font-size="13" font-weight="700" fill="#212529">${ad} ${n > 0 ? "×" + n : "✓"}</text></g>`; };
-    s += kart("buton", 645, 60, "Buton (4 bacak)", (x, y) => `<rect x="${x - 26}" y="${y - 26}" width="52" height="52" rx="5" fill="#343a40"/><circle cx="${x}" cy="${y}" r="15" fill="#212529"/>` + [[-22, -30], [22, -30], [-22, 30], [22, 30]].map(([a, b]) => `<rect x="${x + a - 3}" y="${y + b - 5}" width="6" height="10" fill="#adb5bd"/>`).join(""));
-    s += kart("led", 812, 60, "Kırmızı LED", (x, y) => `<path d="M${x - 16} ${y + 6} V${y - 10} a16 16 0 0 1 32 0 V${y + 6} Z" fill="#e03131"/><line x1="${x - 7}" y1="${y + 6}" x2="${x - 7}" y2="${y + 34}" stroke="#adb5bd" stroke-width="3"/><line x1="${x + 7}" y1="${y + 6}" x2="${x + 7}" y2="${y + 24}" stroke="#adb5bd" stroke-width="3"/><text x="${x - 22}" y="${y + 30}" font-size="12" font-weight="800" fill="#c92a2a">+</text>`);
-    s += kart("r220", 645, 178, "220Ω direnç", (x, y) => dirSimge(x, y, "220Ω"));
-    s += kart("r10k", 812, 178, "10kΩ direnç", (x, y) => dirSimge(x, y, "10kΩ"));
+    const YER = [[645, 60], [812, 60], [645, 178], [812, 178]], sira = Object.keys(M), yer = (id) => YER[sira.indexOf(id)];
+    if (M.ldr) s += kart("ldr", ...yer("ldr"), "LDR (ışık sensörü)", (x, y) => `<circle cx="${x}" cy="${y - 6}" r="20" fill="#f4e3b5" stroke="#8a6d3b" stroke-width="2"/><path d="M${x - 13} ${y - 13} h7 v7 h7 v7 h7" fill="none" stroke="#c0392b" stroke-width="2.6"/><line x1="${x - 7}" y1="${y + 14}" x2="${x - 7}" y2="${y + 34}" stroke="#adb5bd" stroke-width="3"/><line x1="${x + 7}" y1="${y + 14}" x2="${x + 7}" y2="${y + 34}" stroke="#adb5bd" stroke-width="3"/>`);
+    if (M.buton) s += kart("buton", ...yer("buton"), "Buton (4 bacak)", (x, y) => `<rect x="${x - 26}" y="${y - 26}" width="52" height="52" rx="5" fill="#343a40"/><circle cx="${x}" cy="${y}" r="15" fill="#212529"/>` + [[-22, -30], [22, -30], [-22, 30], [22, 30]].map(([a, b]) => `<rect x="${x + a - 3}" y="${y + b - 5}" width="6" height="10" fill="#adb5bd"/>`).join(""));
+    s += kart("led", ...yer("led"), "Kırmızı LED", (x, y) => `<path d="M${x - 16} ${y + 6} V${y - 10} a16 16 0 0 1 32 0 V${y + 6} Z" fill="#e03131"/><line x1="${x - 7}" y1="${y + 6}" x2="${x - 7}" y2="${y + 34}" stroke="#adb5bd" stroke-width="3"/><line x1="${x + 7}" y1="${y + 6}" x2="${x + 7}" y2="${y + 24}" stroke="#adb5bd" stroke-width="3"/><text x="${x - 22}" y="${y + 30}" font-size="12" font-weight="800" fill="#c92a2a">+</text>`);
+    s += kart("r220", ...yer("r220"), "220Ω direnç", (x, y) => dirSimge(x, y, "220Ω"));
+    s += kart("r10k", ...yer("r10k"), "10kΩ direnç", (x, y) => dirSimge(x, y, "10kΩ"));
     return s;
   }
   const BANT = { "220Ω": ["#e03131", "#e03131", "#8d5524"], "10kΩ": ["#8d5524", "#212529", "#fd7e14"] };
@@ -215,6 +278,10 @@
         + `<path d="M${xa} ${ya} L${mx - 6} ${ust + 14}" stroke="#adb5bd" stroke-width="3.5"/><path d="M${xk} ${yk} L${mx + 6} ${ust + 14}" stroke="#adb5bd" stroke-width="3.5"/>`
         + `<circle cx="${mx}" cy="${ust}" r="17" fill="${yan ? "#ff3b3b" : "#c92a2a"}" stroke="rgba(0,0,0,.45)" stroke-width="2"/><circle cx="${mx - 5}" cy="${ust - 6}" r="5" fill="#fff" opacity="${yan ? .95 : .5}"/>`
         + `<circle cx="${xa}" cy="${ya}" r="5" fill="#ced4da" stroke="#212529" stroke-width="2"/><circle cx="${xk}" cy="${yk}" r="5" fill="#ced4da" stroke="#212529" stroke-width="2"/><text x="${xa}" y="${ya + 22}" text-anchor="middle" font-size="13" font-weight="800" fill="#c92a2a">+</text>`; }
+    if (e.t === "ldr") { const [x1, y1] = xy(e.a), [x2, y2] = xy(e.b), mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 30;
+      return `<path d="M${x1} ${y1} L${mx - 6} ${my + 10}" stroke="#adb5bd" stroke-width="3.5"/><path d="M${x2} ${y2} L${mx + 6} ${my + 10}" stroke="#adb5bd" stroke-width="3.5"/>`
+        + `<circle cx="${mx}" cy="${my}" r="17" fill="#f4e3b5" stroke="#8a6d3b" stroke-width="2"/><path d="M${mx - 11} ${my - 6} h6 v6 h6 v6 h6" fill="none" stroke="#c0392b" stroke-width="2.4"/>`
+        + `<circle cx="${x1}" cy="${y1}" r="5" fill="#ced4da" stroke="#212529" stroke-width="2"/><circle cx="${x2}" cy="${y2}" r="5" fill="#ced4da" stroke="#212529" stroke-width="2"/><text x="${mx}" y="${my - 24}" text-anchor="middle" font-size="12" font-weight="800" fill="#7a5a12">LDR</text>`; }
     if (e.t === "buton") { const x0 = X(e.c) - 16, x1 = X(e.c + 2) + 16, y0 = SAT.d - 16, y1 = SAT.g + 16, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, b = S.basili && S.calisiyor;
       return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="6" fill="#343a40" stroke="#111" stroke-width="2"/><circle cx="${mx}" cy="${my}" r="${b ? 20 : 24}" fill="${b ? "#000" : "#212529"}" stroke="#000" stroke-width="2"/>`
         + (S.calisiyor ? `<text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">BAS</text>` : "")
@@ -228,6 +295,7 @@
     kablo: "Kablo: önce bir uca (delik ya da Arduino pini), sonra öbür uca dokun.",
     buton: "Buton: oluğun üstüne oturur. Butonun sol üst bacağının gireceği sütundaki herhangi bir deliğe dokun.",
     led: "LED: önce UZUN bacağın (+) gireceği deliğe, sonra kısa bacağın (−) gireceği yandaki deliğe dokun.",
+    ldr: "LDR: iki bacağının gireceği iki deliğe sırayla dokun (yan yana ya da bir delik arayla).",
     r220: "220Ω direnç: iki bacağının gireceği iki deliğe sırayla dokun.", r10k: "10kΩ direnç: iki bacağının gireceği iki deliğe sırayla dokun.",
     sil: "Silgi: silmek istediğin kabloya ya da parçaya dokun."
   };
@@ -241,12 +309,13 @@
       if (bac.some(dolu)) return toast("Bu deliklerden biri dolu; başka bir sütun seç.");
       return ekle({ t: "buton", c: cc }); }
     if (dolu(p)) return toast("Bu delik dolu. Başka bir delik seç ya da Silgi ile oradakini çıkar.");
-    if (!S.bekle) { if ((m === "led" || m === "r220" || m === "r10k") && p.startsWith("U:")) return toast("Parçalar breadboard'a takılır; Arduino'ya kabloyla bağlanır.");
+    if (!S.bekle) { if ((m === "led" || m === "ldr" || m === "r220" || m === "r10k") && p.startsWith("U:")) return toast("Parçalar breadboard'a takılır; Arduino'ya kabloyla bağlanır.");
       S.bekle = p; $("#ipucu").textContent = m === "led" ? "Şimdi kısa bacağın (−) gireceği deliğe dokun (uzun bacağın hemen yanı)." : "Şimdi öbür uca dokun."; return ciz(); }
     const a = S.bekle; if (a === p) { S.bekle = null; return ciz(); }
     if (m === "kablo") return ekle({ t: "kablo", a, b: p, renk: S.renk });
     if (p.startsWith("U:")) return toast("Parçalar breadboard'a takılır.");
     if (m === "led") { if (uzak(a, p) > 2.2) return toast("LED'in bacakları kısa: iki delik yan yana olmalı."); return ekle({ t: "led", a, k: p }); }
+    if (m === "ldr") { if (uzak(a, p) > 3.2) return toast("LDR'nin bacakları kısa: en fazla 3 delik uzağa yetişir."); return ekle({ t: "ldr", a, b: p }); }
     if (m === "r220" || m === "r10k") { if (uzak(a, p) > 6.5) return toast("Direncin bacakları en fazla 6 delik uzağa yetişir."); return ekle({ t: "r", a, b: p, deg: m === "r220" ? "220Ω" : "10kΩ" }); }
   }
   function sahneTik(ev) {
@@ -276,7 +345,7 @@
     S.vurgu = H_.flatMap((h) => h.v);
     kayitGonder("Yükleme", { hata: H_.length, ilk: H_.length ? H_[0].m : "" });
     if (H_.length) $("#sonuc").innerHTML = `<div class="hata"><b>❌ Devre henüz doğru değil.</b> Kod yüklendi ama devrede ${H_.length} sorun var. Yanıp sönen yerlere bak:</div>` + H_.slice(0, 3).map((h, i) => `<div class="hata">${i + 1}) ${esc(h.m)}</div>`).join("") + `<div>Düzeltmek için ⏹ Durdur'a bas.</div>`;
-    else $("#sonuc").innerHTML = `<div class="iyi"><b>✓ Kod yüklendi, bağlantılar doğru görünüyor!</b> Şimdi butona (BAS) basılı tut: LED yanıyor mu? Bırakınca sönüyor mu?</div>`;
+    else $("#sonuc").innerHTML = `<div class="iyi"><b>✓ Kod yüklendi, bağlantılar doğru görünüyor!</b> ${esc(HD.dene)}</div>`;
     S.calisiyor = true; $("#btnYukle").textContent = "⏹ Durdur ve düzenle"; ciz();
     dongu = setInterval(calistir, 60);
   }
@@ -291,16 +360,18 @@
     const tarih = new Date().toISOString().slice(0, 10), kod = tamamKod(ogr.ad, HN, tarih, S.yuklendi, S.ipucu);
     yazK("tekrar.bitti." + HN + "." + (ogr.kod || ogr.ad), { kod, tarih });
     kayitGonder("TAMAMLADI", { tamamKod: kod });
-    $("#sonuc").innerHTML = `<div class="iyi"><b>🎉 Çalıştı! Butona basınca LED yandı, bırakınca söndü.</b></div><div class="belge"><div>Ders tekrarı tamamlandı</div><b>${esc(ogr.ad)} · ${esc(ogr.grup || "")} · ${HN}. hafta: ${esc(HD.ad)}</b><div class="kodu">${kod}</div><div>${S.yuklendi}. yüklemede çalıştı${S.ipucu ? ` · ${S.ipucu} kez şemaya baktı` : ""}</div><small>Bu kodu öğretmenine gönder (ekran görüntüsü de olur).</small></div>`;
+    $("#sonuc").innerHTML = `<div class="iyi"><b>🎉 Çalıştı! ${esc(HD.basari)}</b></div><div class="belge"><div>Ders tekrarı tamamlandı</div><b>${esc(ogr.ad)} · ${esc(ogr.grup || "")} · ${HN}. hafta: ${esc(HD.ad)}</b><div class="kodu">${kod}</div><div>${S.yuklendi}. yüklemede çalıştı${S.ipucu ? ` · ${S.ipucu} kez şemaya baktı` : ""}</div><small>Bu kodu öğretmenine gönder (ekran görüntüsü de olur).</small></div>`;
   }
 
   // ---------- sayfalar ----------
   function girisSayfa() {
     if (SUNUCU) {
       $("#kok").innerHTML = `<div class="giris kart"><h2>${HD ? `${HN}. hafta · ${esc(HD.ad)}` : "Ders Tekrarı"}</h2><p>Devreyi sanal breadboard'a kendin kuracaksın. Kod hazır; kurunca <b>Kodu yükle</b>'ye basıp deneyeceksin.</p>
-        <p><b>Adına dokun:</b></p><div id="gAdlar" class="adlar">Liste yükleniyor…</div><div id="gSoy"></div><p id="gSon"></p></div>`;
+        <p><b>Adına dokun:</b></p><div id="gAdlar" class="adlar">Liste yükleniyor…</div><div id="gSoy"></div><p id="gSon"></p>
+        <p style="margin-top:18px"><button id="gSinif">👥 Akıllı tahtada sınıfça yapacağız</button></p></div>`;
+      $("#gSinif").onclick = () => { yazK("tekrar.ogrenci", { ad: "Sınıf", grup: "akıllı tahta" }); yenidenAc(); };
       const gir = (o) => { yazK("tekrar.ogrenci", { ad: o.ad, grup: o.sinif, kod: o.kod }); $("#gSon").textContent = "Açılıyor…";
-        sunucu("kayit", { kod: o.kod, hafta: HN, olay: "Başladı", deneme: 0, ipucu: 0 }).finally(() => location.reload()); };
+        sunucu("kayit", { kod: o.kod, hafta: HN, olay: "Başladı", deneme: 0, ipucu: 0 }).finally(() => yenidenAc()); };
       sunucu("ogrenciListesi").then((L) => {
         $("#gAdlar").innerHTML = L.length ? L.map((o, i) => `<button data-i="${i}">${esc(o.ad)}</button>`).join("") : "Listede öğrenci yok. Öğretmenine söyle.";
         $("#gAdlar").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const o = L[+b.dataset.i];
@@ -314,9 +385,11 @@
       return;
     }
     $("#kok").innerHTML = `<div class="giris kart"><h2>${HD ? `${HN}. hafta · ${esc(HD.ad)}` : "Ders Tekrarı"}</h2><p>Devreyi sanal breadboard'a kendin kuracaksın. Kod hazır; kurunca <b>Kodu yükle</b>'ye basıp deneyeceksin.</p>
+      <p><button id="gSinif">👥 Akıllı tahtada sınıfça yapacağız</button></p>
       <label>Adın (yalnız adın)<input id="gAd" maxlength="30" autocomplete="off"></label><label>Grubun / sınıfın<input id="gGrup" maxlength="20" autocomplete="off"></label>
       <button class="ana" id="gBasla">Başla</button><p><small>Adın yalnız bu cihazda durur, hiçbir yere gönderilmez.</small></p></div>`;
-    $("#gBasla").onclick = () => { const ad = $("#gAd").value.trim(); if (!ad) return toast("Adını yaz."); yazK("tekrar.ogrenci", { ad, grup: $("#gGrup").value.trim() }); location.reload(); };
+    $("#gSinif").onclick = () => { yazK("tekrar.ogrenci", { ad: "Sınıf", grup: "akıllı tahta" }); yenidenAc(); };
+    $("#gBasla").onclick = () => { const ad = $("#gAd").value.trim(); if (!ad) return toast("Adını yaz."); yazK("tekrar.ogrenci", { ad, grup: $("#gGrup").value.trim() }); yenidenAc(); };
   }
   function listeSayfa() {
     $("#kok").innerHTML = `<div class="giris kart"><h2>Ders Tekrarı</h2><p>Öğretmeninin gönderdiği bağlantıyı aç. Hazır olan tekrarlar:</p><div class="liste">${Object.entries(TEKRAR).map(([n, t]) => `<a href="?h=${n}">${n}. hafta · ${esc(t.ad)}</a>`).join("")}</div>
@@ -328,14 +401,15 @@
   }
   function anaSayfa() {
     $("#baslikHafta").textContent = ` · ${HN}. hafta: ${HD.ad}`; $("#ogrAd").innerHTML = `👤 ${esc(ogr.ad)}${ogr.grup ? " · " + esc(ogr.grup) : ""} <a href="#" id="cikis" style="color:#fff;margin-left:6px">ben değilim</a>`;
-    $("#cikis").onclick = (e) => { e.preventDefault(); try { localStorage.removeItem("tekrar.ogrenci"); } catch (x) { } location.reload(); };
+    $("#cikis").onclick = (e) => { e.preventDefault(); try { localStorage.removeItem("tekrar.ogrenci"); } catch (x) { } yenidenAc(); };
     const kod = (window.KODLAR && KODLAR[HN] && KODLAR[HN][0] && KODLAR[HN][0].kod) || "";
     S.yuklendi = oku("tekrar.deneme." + HN + "." + (ogr.kod || ogr.ad), 0);
     $("#kok").innerHTML = `<main><section class="kart"><div class="arac" id="araclar"></div><div id="ipucu"></div><svg id="sahne" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif"></svg></section>
       <aside><div class="kart"><h2>🎯 Görev</h2><p><b>${esc(HD.hedef)}</b></p><ol class="gorev">${HD.gorev.map((g) => `<li>${esc(g)}</li>`).join("")}</ol>
         <details id="sema"><summary>📐 Takıldım: bağlantı şemasını göster</summary><div id="semaIc"></div></details></div>
       <div class="kart" style="margin-top:12px"><button class="ana" id="btnYukle" style="width:100%">⚡ Kodu yükle</button><div class="ilerleme"><i id="yukIl"></i></div><div id="sonuc"></div></div>
-      <div class="kart" style="margin-top:12px"><h2>Seri Monitör</h2><div id="seri"></div><small>Kod 2. pini okuyup buraya yazar: basılıysa 1, değilse 0.</small></div>
+      ${HD.isik ? `<div class="kart" style="margin-top:12px"><h2>☀️ Ortam ışığı</h2><div class="isik-satir"><button id="isik0" title="Karart">🌙</button><input type="range" id="isik" min="0" max="100" value="${S.isik}"><button id="isik1" title="Aydınlat">☀️</button></div><div id="isikDeger"><small>Kodu yükleyince A0 değeri burada görünür.</small></div></div>` : ""}
+      <div class="kart" style="margin-top:12px"><h2>Seri Monitör</h2><div id="seri"></div><small>${esc(HD.seriNot)}</small></div>
       <div class="kart" style="margin-top:12px"><details><summary>💾 Hazır kod (Arduino'ya yüklenecek)</summary><pre class="kod">${esc(kod)}</pre></details></div></aside></main>`;
     arac(); modSec("kablo");
     $("#sahne").addEventListener("click", sahneTik);
@@ -347,10 +421,17 @@
       if (b.dataset.geri !== undefined && !S.calisiyor) { S.el.pop(); S.vurgu = []; kaydet(); ciz(); sonucTemizle(); }
       if (b.dataset.temiz !== undefined && !S.calisiyor && confirm("Bütün parçalar ve kablolar sökülsün mü?")) { S.el = []; S.vurgu = []; kaydet(); ciz(); sonucTemizle(); } });
     $("#btnYukle").onclick = yukle;
+    if (HD.isik) { const ayarla = (v) => { S.isik = v; $("#isik").value = v; if (!S.calisiyor) ciz(); }; $("#isik").oninput = (e) => ayarla(+e.target.value); $("#isik0").onclick = () => ayarla(5); $("#isik1").onclick = () => ayarla(95); }
     $("#sema").addEventListener("toggle", () => { if ($("#sema").open) { S.ipucu++; if (window.DEVRE && DEVRE.H[HN]) $("#semaIc").innerHTML = DEVRE.svg(DEVRE.H[HN][0]) + DEVRE.tablo(DEVRE.H[HN][0], true); } });
     const b = oku("tekrar.bitti." + HN + "." + (ogr.kod || ogr.ad), null); if (b) $("#sonuc").innerHTML = `<div class="iyi">Bu tekrarı daha önce tamamladın. Kodun: <b>${esc(b.kod)}</b></div>`;
   }
 
+  // Apps Script çerçevesinde sayfa yenilenemez (boş kalır): giriş/çıkışta durumu yeniden okuyup sayfayı yeniden çiz
+  function yenidenAc() {
+    ogr = oku("tekrar.ogrenci", null); KAYIT = "tekrar.devre." + HN + "." + (ogr ? ogr.kod || ogr.ad : "");
+    if (S.calisiyor) durdur(); S.el = oku(KAYIT, []); S.vurgu = []; S.bitti = false; S.bekle = null;
+    $("#ogrAd").innerHTML = ""; if (!ogr) girisSayfa(); else anaSayfa();
+  }
   if (!HD) listeSayfa(); else if (!ogr) girisSayfa(); else anaSayfa();
-  window.TEKRAR_TEST = { S, ag, kontrol: () => HD && HD.kontrol(), ekle: (e) => { S.el.push(e); }, temizle: () => { S.el.length = 0; }, pinOku, ledler, tamamKod };
+  window.TEKRAR_TEST = { S, ag, analogOku, kontrol: () => HD && HD.kontrol(), ekle: (e) => { S.el.push(e); }, temizle: () => { S.el.length = 0; }, pinOku, ledler, tamamKod };
 })();
