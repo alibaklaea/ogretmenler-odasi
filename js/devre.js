@@ -582,7 +582,7 @@ window.DEVRE = (function () {
     // plastik gövde, delikler, metal şeritler
     s += `<rect x="18" y="${YUZ}" width="${YW - 36}" height="86" rx="10" fill="#f1f3f5" stroke="#adb5bd" stroke-width="2.5"/>`;
     if (sp.tip === "sol") { const xo = (yxSol("e") + yxSol("f")) / 2; s += `<rect x="${xo - 14}" y="${YUZ}" width="28" height="30" fill="#dee2e6"/><text x="${xo}" y="${YUZ + 78}" text-anchor="middle" font-size="12" font-weight="700" fill="#868e96">oluk</text>`; }
-    const dolu = new Set(sp.uclar.map((u) => u.r ?? u.k)), eski = new Set((sp.eski || []).map((u) => u.r ?? u.k));
+    const dolu = new Set(sp.uclar.map((u) => (u.r != null ? u.r : u.k))), eski = new Set((sp.eski || []).map((u) => (u.r != null ? u.r : u.k)));
     serit.forEach((g) => { const xs = g.g.map(X), on = g.g.some((r) => dolu.has(r)), bag = on && g.g.some((r) => eski.has(r) || (dolu.has(r) && g.g.filter((z) => dolu.has(z)).length > 1));
       g.on = on; g.bag = bag;
       s += `<rect x="${Math.min(...xs) - 11}" y="${YUZ + 30}" width="${Math.max(...xs) - Math.min(...xs) + 22}" height="15" rx="4" fill="${on ? "#f59f00" : "#ced4da"}" stroke="${on ? "#e67700" : "#adb5bd"}" stroke-width="2"/>`;
@@ -591,11 +591,11 @@ window.DEVRE = (function () {
     s += `<text x="${YW / 2}" y="${YH - 6}" text-anchor="middle" font-size="12" fill="#868e96">${sp.tip === "sol" ? "Breadboard'a soldan bakış · altta turuncu: metal şerit" : "Breadboard'a önden bakış · her sütunun kendi metal şeridi var"}</text>`;
     const bacak = (x, y0, renk = "#adb5bd", w = 4) => `<path d="M${x} ${y0} V${YUZ + 38}" stroke="${renk}" stroke-width="${w}" stroke-linecap="round"/>`;
     // önceden takılı parça bacakları (soluk)
-    (sp.eski || []).forEach((u) => { const x = X(u.r ?? u.k); if (x == null) return;
+    (sp.eski || []).forEach((u) => { const x = X((u.r != null ? u.r : u.k)); if (x == null) return;
       s += `<g opacity=".55">${bacak(x, YUZ - 40)}<text x="${x}" y="${YUZ - 46}" text-anchor="middle" font-size="12" font-weight="700" fill="#495057">${esc(u.ad)}</text></g>`; });
     // bu adımın gövdesi
     s += `<g class="bb-yeni">${sp.ciz(X, bacak)}</g>`;
-    s += sp.uclar.map((u) => { const x = X(u.r ?? u.k); return `<circle class="dv-nabiz" cx="${x}" cy="${YUZ + 2}" r="12" fill="none" stroke="#f08c00" stroke-width="4"/>`; }).join("");
+    s += sp.uclar.map((u) => { const x = X((u.r != null ? u.r : u.k)); return `<circle class="dv-nabiz" cx="${x}" cy="${YUZ + 2}" r="12" fill="none" stroke="#f08c00" stroke-width="4"/>`; }).join("");
     return s + "</svg>";
   }
   function yanSpec(T, a) {
