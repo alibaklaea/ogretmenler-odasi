@@ -160,6 +160,7 @@
         if (!aA) { const obur = a5 === D.a ? D.b : D.a, yanlis = pinleri(N, obur).filter((x) => /^D\d|^A\d/.test(x));
           ekle(yanlis.length ? `LDR'nin bir bacağı Arduino'nun ${/^A/.test(yanlis[0]) ? yanlis[0] + " pinine" : pinAd(yanlis[0]) + "ine"} gidiyor; A0 pinine gitmeli (kartın altında, analog pinlerin ilki).` : "LDR'nin bir bacağının sütunu Arduino'nun A0 pinine bağlı değil. O sütundan A0'a kablo tak (kartın altında, analog pinler).", [obur, "U:A0"]); }
         if (ters) ekle("LDR ile 10kΩ direnç YER DEĞİŞTİRMİŞ: LDR GND'ye, 10kΩ 5V'a bağlı. Böyle olunca LED aydınlıkta yanar, karanlıkta söner. LDR 5V tarafında, 10kΩ GND tarafında olmalı.", [di]);
+        else if (aG && !aA) ekle("LDR'nin bir bacağı GND'ye (− hat) bağlandı, bu YANLIŞ YER: LDR 5V ile A0 arasında durur. GND'ye giden parça 10kΩ dirençtir. Bu kabloyu 5V'a (+ hatta) taşı.", [aG]);
         else if (aA && !a5) ekle("LDR'nin öbür bacağı 5V'a bağlı değil. LDR'nin A0'a gitmeyen bacağının sütunundan + hatta kablo tak.", [aA === D.a ? D.b : D.a]);
         if (aA && !ters) { const g = yol(N, "U:A0", "U:GND");
           if (N.ayni("U:A0", "U:5V")) ekle("A0 doğrudan 5V'a bağlı: LDR arada değil, hep 1023 okunur.", ["U:A0"]);
@@ -168,6 +169,7 @@
           else if (g.r.deg !== "10kΩ") ekle("A0 ile GND arasındaki direnç 10kΩ olmalı (kahverengi-siyah-turuncu). Şu an 220Ω takılı.", [S.el.indexOf(g.r)]); }
       }
     }
+    direncler("10kΩ").forEach((r) => { if (N.ayni(r.a, "U:5V") || N.ayni(r.b, "U:5V")) ekle("10kΩ direnç 5V'a (+ hatta) bağlandı, bu YANLIŞ YER: 10kΩ direnç A0 ile GND (− hat) arasında olmalı. 5V'a LDR bağlanır.", [S.el.indexOf(r)]); });
     ledKontrol(N, ekle, L);
     return H_;
   }
@@ -299,8 +301,22 @@
     r220: "220Ω direnç: iki bacağının gireceği iki deliğe sırayla dokun.", r10k: "10kΩ direnç: iki bacağının gireceği iki deliğe sırayla dokun.",
     sil: "Silgi: silmek istediğin kabloya ya da parçaya dokun."
   };
-  function modSec(m) { if (S.calisiyor) return toast("Önce ⏹ Durdur'a bas, sonra devreyi düzenle."); S.mod = m; S.bekle = null; $("#ipucu").textContent = IPUCU[m] || ""; arac(); ciz(); }
-  function ekle(e) { S.el.push(e); S.vurgu = []; kaydet(); S.bekle = null; if (e.t !== "kablo") modSec("kablo"); else ciz(); sonucTemizle(); }
+  function modSec(m) { if (S.calisiyor) return toast("Önce ⏹ Durdur'a bas, sonra devreyi düzenle."); S.mod = m; S.bekle = null; $("#ipucu").classList.remove("ipucu-hata"); $("#ipucu").textContent = IPUCU[m] || ""; arac(); ciz(); }
+  function ekle(e) { S.el.push(e); S.vurgu = []; kaydet(); S.bekle = null; if (e.t !== "kablo") modSec("kablo"); else ciz(); sonucTemizle(); anlikDenetim(); }
+  // Anlık uyarı: kesin yanlışlar (kısa devre, yanlış pin, ters LED, yer değiştiren parça, yanlış direnç…) takıldığı anda söylenir.
+  // "Henüz bağlanmadı" gibi eksikler söylenmez; onlar Kodu yükle'de çıkar.
+  const KESIN = /YANLIŞ YER|KISA DEVRE|AYNI tarafında|gidiyor;|Ω olmalı|doğrudan|aynı sütunda|ters takılmış|direnç takılmamış|YER DEĞİŞTİRMİŞ/;
+  const kesinler = () => HD.kontrol().filter((h) => KESIN.test(h.m));
+  function anlikDenetim() {
+    const H_ = kesinler(), yeni = H_.filter((h) => !(S.kesin || []).includes(h.m));
+    S.kesin = H_.map((h) => h.m);
+    if (!yeni.length) { $("#ipucu").classList.remove("ipucu-hata"); return; }
+    S.uyari = (S.uyari || 0) + 1; S.vurgu = yeni[0].v; ciz();
+    const ip = $("#ipucu"); ip.classList.add("ipucu-hata");
+    ip.innerHTML = `<b>⚠️ Dur, bu yanlış oldu!</b> ${esc(yeni[0].m)} <button data-geri-uyari>↶ Son yaptığımı geri al</button>`;
+    ip.querySelector("[data-geri-uyari]").onclick = () => { S.el.pop(); S.vurgu = []; kaydet(); ip.classList.remove("ipucu-hata"); S.kesin = kesinler().map((h) => h.m); modSec(S.mod); sonucTemizle(); };
+  }
+  const uyariTazele = () => { S.kesin = kesinler().map((h) => h.m); if (!S.kesin.length) $("#ipucu").classList.remove("ipucu-hata"); };
   function nokta(p) {
     if (S.calisiyor) return;
     const m = S.mod;
@@ -310,9 +326,9 @@
       return ekle({ t: "buton", c: cc }); }
     if (dolu(p)) return toast("Bu delik dolu. Başka bir delik seç ya da Silgi ile oradakini çıkar.");
     if (!S.bekle) { if ((m === "led" || m === "ldr" || m === "r220" || m === "r10k") && p.startsWith("U:")) return toast("Parçalar breadboard'a takılır; Arduino'ya kabloyla bağlanır.");
-      S.bekle = p; $("#ipucu").textContent = m === "led" ? "Şimdi kısa bacağın (−) gireceği deliğe dokun (uzun bacağın hemen yanı)." : "Şimdi öbür uca dokun."; return ciz(); }
+      S.bekle = p; $("#ipucu").classList.remove("ipucu-hata"); $("#ipucu").textContent = m === "led" ? "Şimdi kısa bacağın (−) gireceği deliğe dokun (uzun bacağın hemen yanı)." : "Şimdi öbür uca dokun."; return ciz(); }
     const a = S.bekle; if (a === p) { S.bekle = null; return ciz(); }
-    if (m === "kablo") return ekle({ t: "kablo", a, b: p, renk: S.renk });
+    if (m === "kablo") { $("#ipucu").textContent = IPUCU.kablo; return ekle({ t: "kablo", a, b: p, renk: S.renk }); }
     if (p.startsWith("U:")) return toast("Parçalar breadboard'a takılır.");
     if (m === "led") { if (uzak(a, p) > 2.2) return toast("LED'in bacakları kısa: iki delik yan yana olmalı."); return ekle({ t: "led", a, k: p }); }
     if (m === "ldr") { if (uzak(a, p) > 3.2) return toast("LDR'nin bacakları kısa: en fazla 3 delik uzağa yetişir."); return ekle({ t: "ldr", a, b: p }); }
@@ -321,7 +337,7 @@
   function sahneTik(ev) {
     const t = ev.target;
     const k = t.closest("[data-k]"); if (k) { const id = k.dataset.k; return modSec(S.mod === id ? "kablo" : id); }
-    if (S.mod === "sil" && !S.calisiyor) { const g = t.closest("[data-e]") || (t.dataset.p && eAt(t.dataset.p)); if (g) { const i = typeof g === "number" ? g : +g.dataset.e; S.el.splice(i, 1); S.vurgu = []; kaydet(); ciz(); sonucTemizle(); } return; }
+    if (S.mod === "sil" && !S.calisiyor) { const g = t.closest("[data-e]") || (t.dataset.p && eAt(t.dataset.p)); if (g) { const i = typeof g === "number" ? g : +g.dataset.e; S.el.splice(i, 1); S.vurgu = []; kaydet(); ciz(); sonucTemizle(); uyariTazele(); } return; }
     if (t.dataset.p) return nokta(t.dataset.p);
   }
   const eAt = (p) => { const i = S.el.findIndex((e) => e.a === p || e.b === p || e.k === p || (e.t === "buton" && ["d" + e.c, "d" + (e.c + 2), "g" + e.c, "g" + (e.c + 2)].includes(p))); return i >= 0 ? i : null; };
@@ -343,7 +359,7 @@
   function basla() {
     const H_ = HD.kontrol(); S.hatasiz = !H_.length; S.gordu = false;
     S.vurgu = H_.flatMap((h) => h.v);
-    kayitGonder("Yükleme", { hata: H_.length, ilk: H_.length ? H_[0].m : "" });
+    kayitGonder("Yükleme", { hata: H_.length, ilk: H_.length ? H_[0].m : "", uyari: S.uyari || 0 });
     if (H_.length) $("#sonuc").innerHTML = `<div class="hata"><b>❌ Devre henüz doğru değil.</b> Kod yüklendi ama devrede ${H_.length} sorun var. Yanıp sönen yerlere bak:</div>` + H_.slice(0, 3).map((h, i) => `<div class="hata">${i + 1}) ${esc(h.m)}</div>`).join("") + `<div>Düzeltmek için ⏹ Durdur'a bas.</div>`;
     else $("#sonuc").innerHTML = `<div class="iyi"><b>✓ Kod yüklendi, bağlantılar doğru görünüyor!</b> ${esc(HD.dene)}</div>`;
     S.calisiyor = true; $("#btnYukle").textContent = "⏹ Durdur ve düzenle"; ciz();
@@ -411,15 +427,15 @@
       ${HD.isik ? `<div class="kart" style="margin-top:12px"><h2>☀️ Ortam ışığı</h2><div class="isik-satir"><button id="isik0" title="Karart">🌙</button><input type="range" id="isik" min="0" max="100" value="${S.isik}"><button id="isik1" title="Aydınlat">☀️</button></div><div id="isikDeger"><small>Kodu yükleyince A0 değeri burada görünür.</small></div></div>` : ""}
       <div class="kart" style="margin-top:12px"><h2>Seri Monitör</h2><div id="seri"></div><small>${esc(HD.seriNot)}</small></div>
       <div class="kart" style="margin-top:12px"><details><summary>💾 Hazır kod (Arduino'ya yüklenecek)</summary><pre class="kod">${esc(kod)}</pre></details></div></aside></main>`;
-    arac(); modSec("kablo");
+    arac(); modSec("kablo"); S.kesin = kesinler().map((h) => h.m);
     $("#sahne").addEventListener("click", sahneTik);
     const bas = (v) => (ev) => { const t = ev.target.closest && ev.target.closest("[data-bas]"); if (v && !t) return; if (!S.calisiyor) return; if (v) ev.preventDefault(); if (S.basili !== v) { S.basili = v; ciz(); } };
     $("#sahne").addEventListener("pointerdown", bas(true)); window.addEventListener("pointerup", bas(false)); window.addEventListener("pointercancel", bas(false));
     $("#araclar").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (!b) return;
       if (b.dataset.m) modSec(b.dataset.m);
       if (b.dataset.r) { S.renk = b.dataset.r; if (S.mod !== "kablo") modSec("kablo"); else arac(); }
-      if (b.dataset.geri !== undefined && !S.calisiyor) { S.el.pop(); S.vurgu = []; kaydet(); ciz(); sonucTemizle(); }
-      if (b.dataset.temiz !== undefined && !S.calisiyor && confirm("Bütün parçalar ve kablolar sökülsün mü?")) { S.el = []; S.vurgu = []; kaydet(); ciz(); sonucTemizle(); } });
+      if (b.dataset.geri !== undefined && !S.calisiyor) { S.el.pop(); S.vurgu = []; kaydet(); ciz(); sonucTemizle(); uyariTazele(); }
+      if (b.dataset.temiz !== undefined && !S.calisiyor && confirm("Bütün parçalar ve kablolar sökülsün mü?")) { S.el = []; S.vurgu = []; kaydet(); ciz(); sonucTemizle(); uyariTazele(); } });
     $("#btnYukle").onclick = yukle;
     if (HD.isik) { const ayarla = (v) => { S.isik = v; $("#isik").value = v; if (!S.calisiyor) ciz(); }; $("#isik").oninput = (e) => ayarla(+e.target.value); $("#isik0").onclick = () => ayarla(5); $("#isik1").onclick = () => ayarla(95); }
     $("#sema").addEventListener("toggle", () => { if ($("#sema").open) { S.ipucu++; if (window.DEVRE && DEVRE.H[HN]) $("#semaIc").innerHTML = DEVRE.svg(DEVRE.H[HN][0]) + DEVRE.tablo(DEVRE.H[HN][0], true); } });
