@@ -207,7 +207,7 @@ window.DEVRE = (function () {
     9: [{ ad: "Gece lambası devresi", parcalar: [p("ldr", "ldr", { L1: "5V", L2: "A0", R: "GND" }), LED()] }],
     10: [{ ad: "Güneş takip devresi", parcalar: [p("ldrS", "ldr", { L1: "5V", L2: "A0", R: "GND" }, { ad: "Sol LDR", kisa: "sol LDR", iy: "sol LDR'nin" }), p("ldrG", "ldr", { L1: "5V", L2: "A1", R: "GND" }, { ad: "Sağ LDR", kisa: "sağ LDR", iy: "sağ LDR'nin" }), SERVO()] }],
     11: [{ ad: "Potansiyometre + servo devresi", parcalar: [p("pot", "pot", { L: "5V", W: "A1", R: "GND" }), SERVO()] }],
-    12: [{ ad: "1. bölüm: Trafik lambası (3 LED)", parcalar: L3() }, { ad: "2. bölüm: Akıllı yaya geçidi (3 LED + PIR)", parcalar: [...L3(), p("pir", "pir", { V: "5V", O: "D4", G: "GND" })], not: "1. bölümdeki 3 LED yerinde kalır; yalnız PIR sensörü eklenir. PIR açıldıktan sonra 30-60 saniye ısınır." }],
+    12: [{ ad: "1. bölüm: Trafik lambası (3 LED)", parcalar: L3() }, { ad: "2. bölüm: Akıllı yaya geçidi (3 LED + mesafe sensörü)", parcalar: [...L3(), HC()], not: "1. bölümdeki 3 LED yerinde kalır; yalnız HC-SR04 mesafe sensörü eklenir (Trig → D7, Echo → D8)." }],
     13: [{ ad: "Park sensörü devresi", parcalar: [HC(), BUZ(), LED()] }],
     14: [{ ad: "Gerçek devre (DHT11)", parcalar: [DHT(), LED()] }, { ad: "Tinkercad devresi (TMP36)", tinker: true, parcalar: [TMP(), LED()] }],
     15: [{ ad: "Gerçek devre (DHT11 + fan)", parcalar: [DHT(), ...FAN(), LED()], not: "Küçük 5V fan kullan. Büyük motor için ayrı pil gerekir." }, { ad: "Tinkercad devresi (TMP36 + motor)", tinker: true, parcalar: [TMP(), ...FAN(), LED()] }],
