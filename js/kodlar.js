@@ -258,20 +258,27 @@ void loop() {
   yak(YESIL);   Serial.println("YESIL: gec");       delay(YESIL_SN * 1000);
   yak(SARI);    Serial.println("SARI: dikkat");     delay(SARI_SN * 1000);
 }` },
-      { v: 1, ayar: "YAYA_SN: yayanın geçmesi için kırmızının kaç saniye yanacağı. Tinkercad'de ısınma beklemesi (delay(30000)) uzun gelirse 1000 yapın.", kod: `// Akilli yaya gecidi: hareket yokken araclara YESIL yanar.
-// PIR hareket gorunce (yaya geldi): SARI 1 sn -> KIRMIZI 5 sn (yaya gecer) -> tekrar YESIL.
+      { v: 1, ayar: "SARI_SN: hareket görülünce sarının süresi. KIRMIZI_EN_AZ_SN: kırmızının en az süresi (hareket sürerse kırmızı devam eder). Tinkercad'de ısınma beklemesi (delay(30000)) uzun gelirse 1000 yapın.", kod: `// Akilli yaya gecidi:
+// Hareket YOK  -> YESIL yanar (araclar gecer).
+// Hareket VAR  -> SARI 3 sn -> KIRMIZI en az 10 sn.
+// Hareket surerse KIRMIZI devam eder; hareket bitince tekrar YESIL.
 const int KIRMIZI = 12;
 const int SARI = 11;
 const int YESIL = 10;
-const int PIR_PIN = 4;    // PIR sensorunun OUT ucu
+const int PIR_PIN = 4;        // PIR sensorunun OUT ucu
 
-int SARI_SN = 1;          // sari kac saniye yansin
-int YAYA_SN = 5;          // kirmizi (yaya gecis) kac saniye yansin
+int SARI_SN = 3;              // sari kac saniye yansin
+int KIRMIZI_EN_AZ_SN = 10;    // kirmizi en az kac saniye yansin
 
+// sadece istenen LED yanar, digerleri soner
 void yak(int pin) {
   digitalWrite(KIRMIZI, pin == KIRMIZI ? HIGH : LOW);
   digitalWrite(SARI, pin == SARI ? HIGH : LOW);
   digitalWrite(YESIL, pin == YESIL ? HIGH : LOW);
+}
+
+bool hareketVar() {
+  return digitalRead(PIR_PIN) == HIGH;   // 1 = hareket var
 }
 
 void setup() {
@@ -282,19 +289,32 @@ void setup() {
   Serial.begin(9600);
   Serial.println("PIR isiniyor, 30 saniye bekle...");
   yak(SARI);
-  delay(30000);           // PIR'in isinma suresi
-  Serial.println("Hazir!");
+  delay(30000);               // PIR'in isinma suresi
+  yak(YESIL);
+  Serial.println("Hazir! YESIL");
 }
 
 void loop() {
-  yak(YESIL);                                  // normalde araclar gecer
-  if (digitalRead(PIR_PIN) == HIGH) {          // 1 = hareket var
-    Serial.println("Yaya geldi!");
-    yak(SARI);    delay(SARI_SN * 1000);
-    yak(KIRMIZI); Serial.println("KIRMIZI: yaya geciyor"); delay(YAYA_SN * 1000);
-    Serial.println("YESIL: araclar gecebilir");
+  if (!hareketVar()) {        // hareket yok: yesil
+    yak(YESIL);
+    delay(100);
+    return;
   }
-  delay(100);
+
+  Serial.println("Hareket var: SARI");
+  yak(SARI);
+  delay(SARI_SN * 1000);
+
+  Serial.println("KIRMIZI: yaya geciyor");
+  yak(KIRMIZI);
+  delay(KIRMIZI_EN_AZ_SN * 1000);         // en az 10 saniye kirmizi
+
+  while (hareketVar()) {                  // hareket surdukce kirmizi kalir
+    delay(100);
+  }
+
+  Serial.println("Hareket bitti: YESIL");
+  yak(YESIL);
 }` }],
     13: [{ v: 0, ayar: "UZAK_CM, COK_YAKIN_CM: uyarının başladığı ve sürekli öttüğü mesafeler.", kod: `// Park sensörü: engel yaklaştıkça bip sesi sıklaşır, çok yakında sürekli öter.
 const int TRIG_PIN = 7;
