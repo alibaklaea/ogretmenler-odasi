@@ -229,29 +229,72 @@ void loop() {
   Serial.print("  Aci: "); Serial.println(aci);
   delay(20);
 }` }],
-    12: [{ v: 0, ayar: "notalar ve sureler dizilerine kendi şarkının notalarını ekleyin (iki dizinin eleman sayısı aynı olmalı).", kod: `// Işık ve ses gösterisi: do-re-mi çalarken her notada LED yanar.
-const int LED_PIN = 12;
-const int BUZZER_PIN = 6;
+    12: [{ v: 0, ayar: "KIRMIZI_SN, SARI_SN, YESIL_SN: her ışığın kaç saniye yanacağı.", kod: `// Trafik lambasi: kirmizi -> sari -> yesil -> sari -> basa, hep tekrar eder.
+const int KIRMIZI = 12;
+const int SARI = 11;
+const int YESIL = 10;
 
-// Notaların frekansları (Hz): do 262, re 294, mi 330, fa 349, sol 392
-int notalar[] = {262, 294, 330, 262, 330, 294, 262};
-int sureler[] = {400, 400, 400, 400, 400, 400, 800};   // milisaniye
-const int NOTA_SAYISI = 7;
+int KIRMIZI_SN = 3;   // kirmizi kac saniye yansin
+int SARI_SN = 1;      // sari kac saniye yansin
+int YESIL_SN = 3;     // yesil kac saniye yansin
+
+// sadece istenen LED yanar, digerleri soner
+void yak(int pin) {
+  digitalWrite(KIRMIZI, pin == KIRMIZI ? HIGH : LOW);
+  digitalWrite(SARI, pin == SARI ? HIGH : LOW);
+  digitalWrite(YESIL, pin == YESIL ? HIGH : LOW);
+}
 
 void setup() {
-  pinMode(LED_PIN, OUTPUT);
-  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(KIRMIZI, OUTPUT);
+  pinMode(SARI, OUTPUT);
+  pinMode(YESIL, OUTPUT);
+  Serial.begin(9600);
 }
 
 void loop() {
-  for (int i = 0; i < NOTA_SAYISI; i++) {
-    digitalWrite(LED_PIN, HIGH);
-    tone(BUZZER_PIN, notalar[i], sureler[i]);
-    delay(sureler[i]);
-    digitalWrite(LED_PIN, LOW);
-    delay(80);                       // notalar arası kısa sessizlik
+  yak(KIRMIZI); Serial.println("KIRMIZI: dur");     delay(KIRMIZI_SN * 1000);
+  yak(SARI);    Serial.println("SARI: hazirlan");   delay(SARI_SN * 1000);
+  yak(YESIL);   Serial.println("YESIL: gec");       delay(YESIL_SN * 1000);
+  yak(SARI);    Serial.println("SARI: dikkat");     delay(SARI_SN * 1000);
+}` },
+      { v: 1, ayar: "YAYA_SN: yayanın geçmesi için kırmızının kaç saniye yanacağı. Tinkercad'de ısınma beklemesi (delay(30000)) uzun gelirse 1000 yapın.", kod: `// Akilli yaya gecidi: hareket yokken araclara YESIL yanar.
+// PIR hareket gorunce (yaya geldi): SARI 1 sn -> KIRMIZI 5 sn (yaya gecer) -> tekrar YESIL.
+const int KIRMIZI = 12;
+const int SARI = 11;
+const int YESIL = 10;
+const int PIR_PIN = 4;    // PIR sensorunun OUT ucu
+
+int SARI_SN = 1;          // sari kac saniye yansin
+int YAYA_SN = 5;          // kirmizi (yaya gecis) kac saniye yansin
+
+void yak(int pin) {
+  digitalWrite(KIRMIZI, pin == KIRMIZI ? HIGH : LOW);
+  digitalWrite(SARI, pin == SARI ? HIGH : LOW);
+  digitalWrite(YESIL, pin == YESIL ? HIGH : LOW);
+}
+
+void setup() {
+  pinMode(KIRMIZI, OUTPUT);
+  pinMode(SARI, OUTPUT);
+  pinMode(YESIL, OUTPUT);
+  pinMode(PIR_PIN, INPUT);
+  Serial.begin(9600);
+  Serial.println("PIR isiniyor, 30 saniye bekle...");
+  yak(SARI);
+  delay(30000);           // PIR'in isinma suresi
+  Serial.println("Hazir!");
+}
+
+void loop() {
+  yak(YESIL);                                  // normalde araclar gecer
+  if (digitalRead(PIR_PIN) == HIGH) {          // 1 = hareket var
+    Serial.println("Yaya geldi!");
+    yak(SARI);    delay(SARI_SN * 1000);
+    yak(KIRMIZI); Serial.println("KIRMIZI: yaya geciyor"); delay(YAYA_SN * 1000);
+    Serial.println("YESIL: araclar gecebilir");
   }
-  delay(2000);                       // şarkıyı 2 saniye sonra tekrarla
+  delay(100);
 }` }],
     13: [{ v: 0, ayar: "UZAK_CM, COK_YAKIN_CM: uyarının başladığı ve sürekli öttüğü mesafeler.", kod: `// Park sensörü: engel yaklaştıkça bip sesi sıklaşır, çok yakında sürekli öter.
 const int TRIG_PIN = 7;

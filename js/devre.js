@@ -186,6 +186,7 @@ window.DEVRE = (function () {
   const SERVO = (s = "D9", ek) => p("sv", "servo", { N: "GND", P: "5V", S: s }, ek);
   const HC = () => p("hc", "hcsr04", { VCC: "5V", Trig: "D7", Echo: "D8", GND: "GND" });
   const LED = (pin = "D12", ek) => p("led", "led", { A: pin, K: "GND" }, ek);
+  const L3 = () => [p("ledK", "led", { A: "D12", K: "GND" }, { led: "kirmizi", ad: "Kırmızı LED", kisa: "kırmızı LED", iy: "kırmızı LED'in" }), p("ledS", "led", { A: "D11", K: "GND" }, { led: "sari", ad: "Sarı LED", kisa: "sarı LED", iy: "sarı LED'in" }), p("ledY", "led", { A: "D10", K: "GND" }, { led: "yesil", ad: "Yeşil LED", kisa: "yeşil LED", iy: "yeşil LED'in" })];
   const BUZ = (pin = "D6") => p("bz", "buzzer", { P: pin, N: "GND" });
   const BUTON = (pin = "D2", ek) => p("bt", "buton", { B1: "5V", B2: pin, R: "GND" }, ek);
   const DHT = () => p("dht", "dht", { V: "5V", D: "D3", G: "GND" });
@@ -206,7 +207,7 @@ window.DEVRE = (function () {
     9: [{ ad: "Gece lambası devresi", parcalar: [p("ldr", "ldr", { L1: "5V", L2: "A0", R: "GND" }), LED()] }],
     10: [{ ad: "Güneş takip devresi", parcalar: [p("ldrS", "ldr", { L1: "5V", L2: "A0", R: "GND" }, { ad: "Sol LDR", kisa: "sol LDR", iy: "sol LDR'nin" }), p("ldrG", "ldr", { L1: "5V", L2: "A1", R: "GND" }, { ad: "Sağ LDR", kisa: "sağ LDR", iy: "sağ LDR'nin" }), SERVO()] }],
     11: [{ ad: "Potansiyometre + servo devresi", parcalar: [p("pot", "pot", { L: "5V", W: "A1", R: "GND" }), SERVO()] }],
-    12: [{ ad: "Işık ve ses gösterisi devresi", parcalar: [LED(), BUZ()] }],
+    12: [{ ad: "1. bölüm: Trafik lambası (3 LED)", parcalar: L3() }, { ad: "2. bölüm: Akıllı yaya geçidi (3 LED + PIR)", parcalar: [...L3(), p("pir", "pir", { V: "5V", O: "D4", G: "GND" })], not: "1. bölümdeki 3 LED yerinde kalır; yalnız PIR sensörü eklenir. PIR açıldıktan sonra 30-60 saniye ısınır." }],
     13: [{ ad: "Park sensörü devresi", parcalar: [HC(), BUZ(), LED()] }],
     14: [{ ad: "Gerçek devre (DHT11)", parcalar: [DHT(), LED()] }, { ad: "Tinkercad devresi (TMP36)", tinker: true, parcalar: [TMP(), LED()] }],
     15: [{ ad: "Gerçek devre (DHT11 + fan)", parcalar: [DHT(), ...FAN(), LED()], not: "Küçük 5V fan kullan. Büyük motor için ayrı pil gerekir." }, { ad: "Tinkercad devresi (TMP36 + motor)", tinker: true, parcalar: [TMP(), ...FAN(), LED()] }],
