@@ -89,11 +89,13 @@ window.DEVRE = (function () {
       yerlestir: "Buzzer'ı breadboard'a tak; üstündeki + işaretli bacak sinyal tarafında olsun.",
       ciz: (w, h, px) => { const c = (px[0] + px[1]) / 2;
         return `<ellipse cx="${c}" cy="${h - 12}" rx="30" ry="9" fill="#111"/><rect x="${c - 30}" y="18" width="60" height="${h - 30}" fill="#212529"/><ellipse cx="${c}" cy="18" rx="30" ry="10" fill="#343a40" stroke="#111" stroke-width="2"/><circle cx="${c}" cy="18" r="4" fill="#111"/>${yazi(c - 16, 42, "+", 'font-size="16"')}`; } },
-    buzmod: { ad: "Buzzer modülü (3 bacaklı, aktif)", kisa: "buzzer modülü", iy: "buzzer modülünün", tinker: "", tinkerYok: true, h: 104, pitch: 42, minW: 130, kablo: "ED", modul: true,
+    buzmod: { ad: "Buzzer modülü (3 bacaklı, aktif)", kisa: "buzzer modülü", iy: "buzzer modülünün", tinker: "", tinkerYok: true, h: 126, pitch: 42, minW: 130, kablo: "ED", modul: true,
       pins: [{ k: "S", e: "S", u: "S (sinyal) pinini" }, { k: "V", e: "+", u: "ortadaki + pinini" }, { k: "G", e: "−", u: "− (GND) pinini" }],
       nasil: "Modülün üstündeki siyah silindir aktif buzzer'dır: S pinine 1 (HIGH) gelince kendi kendine öter, 0 (LOW) gelince susar. Buzzer'ın korunması için gereken parçalar kartın üstünde hazırdır, ayrıca direnç gerekmez.",
       kontrol: "Modülün üstündeki yazılara bakıldı: S → 6. pin, ortadaki + → 5V (+ hat), − → GND (− hat).",
-      ciz: (w, h, px) => pcb(w, h, "#212529", 46) + `<circle cx="${w / 2}" cy="42" r="36" fill="#111" stroke="#000" stroke-width="2"/><circle cx="${w / 2}" cy="42" r="26" fill="#2b2b2b"/><circle cx="${w / 2}" cy="42" r="5" fill="#495057"/>` + yazi(w / 2, 94, "BUZZER", 'font-size="10"') + baslik(px, h) },
+      ciz: (w, h, px) => pcb(w, h, "#1b1b1b", 54) + `<circle cx="${w / 2}" cy="48" r="44" fill="#0b0b0b" stroke="#000" stroke-width="2"/><circle cx="${w / 2}" cy="48" r="30" fill="#f1f3f5" stroke="#adb5bd" stroke-width="1.5"/>`
+        + `<text x="${w / 2}" y="42" text-anchor="middle" font-size="7" font-weight="700" fill="#495057">REMOVE SEAL</text><text x="${w / 2}" y="51" text-anchor="middle" font-size="7" font-weight="700" fill="#495057">AFTER</text><text x="${w / 2}" y="60" text-anchor="middle" font-size="7" font-weight="700" fill="#495057">WASHING</text>`
+        + yazi(w / 2, 108, "Keyes", 'font-size="11" font-style="italic"') + baslik(px, h) },
     dht: { ad: "Sıcaklık-nem sensörü (DHT11 modülü)", kisa: "DHT11", iy: "DHT11'in", tinker: "", tinkerYok: true, h: 112, pitch: 42, minW: 130, kablo: "ED", modul: true,
       pins: [{ k: "V", e: "+", u: "+ (VCC) pinini" }, { k: "D", e: "DATA", u: "DATA (S, OUT) pinini" }, { k: "G", e: "−", u: "− (GND) pinini" }],
       nasil: "DHT11'in içinde sıcaklıkla direnci değişen bir parça ve nemi ölçen bir katman vardır. Küçük çipi ölçümü sayıya çevirip tek kablodan (DATA) Arduino'ya gönderir. Bu yüzden kütüphane gerekir: DHT sensor library (Adafruit).",
