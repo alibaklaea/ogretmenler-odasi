@@ -313,7 +313,59 @@ void loop() {
   }
   delay(100);
 }` }],
-    13: [{ v: 0, ayar: "UZAK_CM, COK_YAKIN_CM: uyarının başladığı ve sürekli öttüğü mesafeler.", kod: `// Park sensörü: engel yaklaştıkça bip sesi sıklaşır, çok yakında sürekli öter.
+    13: [{ v: 0, ayar: "UZAK_CM, COK_YAKIN_CM: uyarının başladığı ve sürekli öttüğü mesafeler. AKTIF_BUZZER: modül HIGH verince ötmüyor, yalnız tıkırdıyorsa false yapın (pasif buzzer).", kod: `// Park sensörü (gerçek devre, 3 bacaklı buzzer modülü):
+// engel yaklaştıkça bip sesi sıklaşır, çok yakında sürekli öter.
+const int TRIG_PIN = 7;
+const int ECHO_PIN = 8;
+const int BUZZER_PIN = 6;     // modülün S pini
+const int LED_PIN = 12;
+
+const int UZAK_CM = 50;       // bundan uzaksa ses yok
+const int COK_YAKIN_CM = 5;   // bundan yakınsa sürekli ses + LED
+const bool AKTIF_BUZZER = true; // pasif modülse false yapın
+
+${MESAFE}
+
+// buzzer'ı aç / kapat
+void ses(bool acik) {
+  if (AKTIF_BUZZER) {
+    digitalWrite(BUZZER_PIN, acik ? HIGH : LOW);
+  } else {
+    if (acik) tone(BUZZER_PIN, 1000);
+    else noTone(BUZZER_PIN);
+  }
+}
+
+void setup() {
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(LED_PIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  long cm = mesafeOlc();
+  Serial.print("Mesafe: ");
+  Serial.print(cm);
+  Serial.println(" cm");
+
+  if (cm > UZAK_CM) {
+    ses(false);
+    digitalWrite(LED_PIN, LOW);
+    delay(100);
+  } else if (cm <= COK_YAKIN_CM) {
+    ses(true);                        // sürekli öt
+    digitalWrite(LED_PIN, HIGH);
+    delay(100);
+  } else {
+    digitalWrite(LED_PIN, LOW);
+    int bekle = map(cm, COK_YAKIN_CM, UZAK_CM, 60, 600);   // yaklaştıkça kısa bekleme
+    ses(true);  delay(80);            // kısa bip
+    ses(false); delay(bekle);
+  }
+}` },
+      { v: 1, ayar: "UZAK_CM, COK_YAKIN_CM: uyarının başladığı ve sürekli öttüğü mesafeler. Tinkercad'de sensöre tıklayıp nesneyi yaklaştırın.", kod: `// Park sensörü (Tinkercad, Piezo): engel yaklaştıkça bip sesi sıklaşır, çok yakında sürekli öter.
 const int TRIG_PIN = 7;
 const int ECHO_PIN = 8;
 const int BUZZER_PIN = 6;
