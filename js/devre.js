@@ -412,6 +412,11 @@ window.DEVRE = (function () {
     buzzer: { w: 4, bacak: [["P", "f", 0], ["N", "f", 3]], uc: { P: [0, "a"], N: [3, "a"] },
       not: "Buzzer'ın uzun bacağı (+) solda, kısa bacağı (−) sağda; aynı satırda.",
       ciz: (X, Y, c) => { const mx = (X(c) + X(c + 3)) / 2; return `<circle cx="${mx}" cy="${Y("e") + 6}" r="30" fill="#212529" stroke="#000" stroke-width="2"/><circle cx="${mx}" cy="${Y("e") + 6}" r="5" fill="#495057"/><text x="${X(c)}" y="${Y("e") - 14}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">+</text>`; } },
+    buzmod: { w: 3, bacak: [["S", "f", 0], ["V", "f", 1], ["G", "f", 2]], uc: { S: [0, "a"], V: [1, "a"], G: [2, "a"] },
+      not: "Buzzer modülünün 3 bacağı f sırasında yan yana: soldan S, + (orta), −. Modülün yüzü sana baksın.",
+      ciz: (X, Y, c) => { const x0 = X(c) - 22, x1 = X(c + 2) + 22, cx = X(c + 1), y1 = Y("f") - 6, y0 = Y("d") - 16;
+        return `<g opacity=".88"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="5" fill="#1b1b1b" stroke="#000" stroke-width="2"/><circle cx="${cx}" cy="${(y0 + y1) / 2 - 6}" r="${(y1 - y0) / 2 - 8}" fill="#0b0b0b" stroke="#000" stroke-width="2"/><circle cx="${cx}" cy="${(y0 + y1) / 2 - 6}" r="${(y1 - y0) / 2 - 18}" fill="#f1f3f5"/></g>`
+          + ["S", "+", "−"].map((t, k) => `<text x="${X(c + k)}" y="${y1 - 4}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${t}</text>`).join(""); } },
     tmp36: { w: 3, bacak: [["V", "f", 0], ["O", "f", 1], ["G", "f", 2]], uc: { V: [0, "a"], O: [1, "a"], G: [2, "a"] },
       not: "TMP36'nın düz yüzü sana bakarken: sol bacak +Vs, orta Vout, sağ GND.",
       ciz: (X, Y, c) => `<path d="M${X(c) - 12} ${Y("f") - 8} V${Y("e") - 6} H${X(c + 2) + 12} V${Y("f") - 8} Z" fill="#343a40"/><text x="${X(c + 1)}" y="${Y("e") + 4}" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">TMP36</text>` }
