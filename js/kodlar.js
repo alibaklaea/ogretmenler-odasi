@@ -313,7 +313,7 @@ void loop() {
   }
   delay(100);
 }` }],
-    13: [{ v: 0, ayar: "UZAK_CM, COK_YAKIN_CM: uyarının başladığı ve sürekli öttüğü mesafeler. AKTIF_BUZZER: modül HIGH verince ötmüyor, yalnız tıkırdıyorsa false yapın (pasif buzzer).", kod: `// Park sensörü (gerçek devre, 3 bacaklı buzzer modülü):
+    13: [{ v: 0, ayar: "UZAK_CM, COK_YAKIN_CM: uyarının başladığı ve sürekli öttüğü mesafeler. AKTIF_BUZZER: false iken kod buzzer'ı tone() ile titreştirir; bu hem aktif hem pasif buzzer modülünde ses verir. Sesi cızırtılıysa ve modül aktifse true yapabilirsiniz.", kod: `// Park sensörü (gerçek devre, 3 bacaklı buzzer modülü):
 // engel yaklaştıkça bip sesi sıklaşır, çok yakında sürekli öter.
 const int TRIG_PIN = 7;
 const int ECHO_PIN = 8;
@@ -322,7 +322,7 @@ const int LED_PIN = 12;
 
 const int UZAK_CM = 50;       // bundan uzaksa ses yok
 const int COK_YAKIN_CM = 5;   // bundan yakınsa sürekli ses + LED
-const bool AKTIF_BUZZER = true; // pasif modülse false yapın
+const bool AKTIF_BUZZER = false; // false: her buzzer modülünde öter (tone)
 
 ${MESAFE}
 
