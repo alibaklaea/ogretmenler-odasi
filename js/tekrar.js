@@ -69,6 +69,23 @@
       },
       tamam: (S_) => !!S_.tur,
       dene: "Lamba yeşil mi? Şimdi ✋ elini sensöre yaklaştır (5 cm ya da daha yakın): sarı 3 sn, kırmızı 10 sn yanıp yeşile dönüyor mu?", basari: "Elin yaklaşınca sarı, sonra kırmızı yandı ve lamba yeşile döndü. Akıllı yaya geçidin çalışıyor!", seriNot: "Kod sensörden mesafeyi ölçüp yazar (cm). Yankı gelmezse 999 yazar: sensör bağlantısını kontrol et."
+    },
+    13: {
+      ad: "Park sensörü (mesafe sensörü + buzzer modülü)", hedef: "Elin sensöre yaklaştıkça buzzer daha sık bip yapsın; 5 cm'den yakında sürekli ötsün ve LED yansın; 50 cm'den uzakta sussun.",
+      malzeme: { hc: 1, bzm: 1, led: 1, r220: 1 },
+      gorev: ["Mesafe sensörünü breadboard'un en üst sırasına (a) tak. Bacakları soldan sağa: VCC, Trig, Echo, GND.", "Sensörün VCC sütununu 5V'a (+ hat), GND sütununu GND'ye (− hat) bağla. Trig → 7 numaralı pin, Echo → 8 numaralı pin.", "3 bacaklı buzzer modülünü en üst sıraya tak. Bacakları soldan sağa: S, +, −.", "Buzzer modülünün S bacağını 6 numaralı pine, ortadaki + bacağını 5V'a (+ hat), − bacağını GND'ye (− hat) bağla. Modülde direnç gerekmez.", "LED'i ve 220Ω direnci tak: LED'in uzun bacağı (+) direnç üzerinden 12 numaralı pine, kısa bacağı (−) GND'ye.", "Arduino 5V'u + hatta, GND'yi − hatta bağla.", "⚡ Kodu yükle'ye bas. Sonra ✋ elini uzaktan yaklaştır: önce sessiz, sonra bip bip, en yakında sürekli ses!"],
+      kontrol: kontrol13, mesafe: true, buzzer: true, mesafeMax: 80, mesafeDugme: [[3, "✋ 3 cm"], [25, "25 cm"], [70, "70 cm"]],
+      calis: (G) => {
+        const S_ = G.durum, cm = G.mesafe(), t = Date.now();
+        let ses = false, led = 0;
+        if (cm > 50) { S_.durum13 = "uzak"; }
+        else if (cm <= 5) { ses = true; led = 1; S_.durum13 = "yakin"; }
+        else { const bekle = Math.round(60 + (cm - 5) * (600 - 60) / 45); if (!S_.bipT || t - S_.bipT > 80 + bekle) S_.bipT = t; ses = t - S_.bipT < 80; S_.durum13 = "bip"; }
+        G.yaz("D6", ses ? 1 : 0); G.yaz("D12", led);
+        G.seri("Mesafe: " + cm + " cm");
+      },
+      tamam: (S_) => { if (S_.durum13) (S_.gor13 = S_.gor13 || {})[S_.durum13] = true; return !!(S_.gor13 && S_.gor13.uzak && S_.gor13.bip && S_.gor13.yakin); },
+      dene: "✋ Elini önce 50 cm'den uzağa koy (ses yok), sonra yaklaştır (bip bip sıklaşıyor), en son 5 cm'den yakına getir (sürekli ses + LED).", basari: "Uzakta sustu, yaklaşınca bip sıklaştı, en yakında sürekli öttü ve LED yandı. Park sensörün çalışıyor!", seriNot: "Kod sensörden mesafeyi ölçüp yazar (cm). Yankı gelmezse 999 yazar: sensör bağlantısını kontrol et."
     }
   };
 
@@ -205,7 +222,13 @@
     LED3.forEach(([r, , on]) => { if (!S.el.some((e) => e.t === "led" && e.renk === r)) eksik.push(on.trim().toLocaleLowerCase("tr") + " LED"); });
     const nr = direncler("220Ω").length; if (nr < 3) eksik.push((3 - nr) + " tane 220Ω direnç"); if (!Hc) eksik.push("mesafe sensörü");
     if (eksik.length) ekle(`Malzeme kutusunda takılmamış parça var: ${eksik.join(", ")}.`);
-    if (Hc) {
+    hcKontrol(N, ekle, Hc);
+    LED3.forEach(([r, pin, on]) => ledKontrol(N, ekle, S.el.find((e) => e.t === "led" && e.renk === r), pin, on));
+    return H_;
+  }
+  function hcKontrol(N, ekle, Hc) {
+    if (!Hc) return;
+    {
       const [v, tr, ec, g] = hcBac(Hc);
       if (N.ayni(v, "U:GND") && N.ayni(g, "U:5V")) ekle("Mesafe sensörünün VCC ve GND kabloları YER DEĞİŞTİRMİŞ: VCC (en soldaki bacak) 5V'a, GND (en sağdaki bacak) GND'ye gitmeli. Gerçek sensör böyle bozulabilir.", [v, g]);
       else {
@@ -217,9 +240,38 @@
         const y = pinleri(N, b).filter((x) => /^D\d|^A\d/.test(x));
         ekle(N.ayni(b, "U:5V") || N.ayni(b, "U:GND") ? `Sensörün ${ad} bacağı ${N.ayni(b, "U:5V") ? "5V'a" : "GND'ye"} bağlandı, bu YANLIŞ YER: ${ad} ${pin.slice(1)} numaralı pine gitmeli.` : y.length ? `Sensörün ${ad} bacağı Arduino'nun ${pinYeri(y[0])} gidiyor; ${pin.slice(1)} numaralı pine gitmeli.` : `Sensörün ${ad} bacağı Arduino'nun ${pin.slice(1)} numaralı pinine bağlı değil. ${ad} sütunundan ${pin.slice(1)}. pine kablo tak.`, [b, "U:" + pin]); });
     }
-    LED3.forEach(([r, pin, on]) => ledKontrol(N, ekle, S.el.find((e) => e.t === "led" && e.renk === r), pin, on));
+  }
+  // ---------- 13. hafta: park sensörü (HC-SR04 + 3 bacaklı buzzer modülü D6 + LED D12) ----------
+  const bzBac = (e) => [0, 1, 2].map((i) => "a" + (e.c + i)); // S, +, −
+  function bzKontrol(N, ekle, Bz) {
+    if (!Bz) return;
+    const [sg, ar, ey] = bzBac(Bz);
+    if (N.ayni(ar, "U:GND") && N.ayni(ey, "U:5V")) ekle("Buzzer modülünün + ve − kabloları YER DEĞİŞTİRMİŞ: ortadaki + bacağı 5V'a, − bacağı GND'ye gitmeli.", [ar, ey]);
+    else {
+      if (!N.ayni(ar, "U:5V")) ekle(N.ayni(ar, "U:GND") ? "Buzzer modülünün + bacağı (ortadaki) GND'ye bağlandı, bu YANLIŞ YER: + bacağı 5V'a (+ hat) gitmeli." : "Buzzer modülünün + bacağı (ortadaki) 5V'a bağlı değil. O sütundan + hatta kablo tak.", [ar]);
+      if (!N.ayni(ey, "U:GND")) ekle(N.ayni(ey, "U:5V") ? "Buzzer modülünün − bacağı 5V'a bağlandı, bu YANLIŞ YER: − bacağı GND'ye (− hat) gitmeli." : "Buzzer modülünün − bacağı (en sağdaki) GND'ye bağlı değil. O sütundan − hatta kablo tak.", [ey]);
+    }
+    if (!N.ayni(sg, "U:D6")) { const y = pinleri(N, sg).filter((x) => /^D\d|^A\d/.test(x));
+      ekle(N.ayni(sg, "U:5V") || N.ayni(sg, "U:GND") ? `Buzzer modülünün S bacağı ${N.ayni(sg, "U:5V") ? "5V'a" : "GND'ye"} bağlandı, bu YANLIŞ YER: S bacağı 6 numaralı pine gitmeli.` : y.length ? `Buzzer modülünün S bacağı Arduino'nun ${pinYeri(y[0])} gidiyor; 6 numaralı pine gitmeli.` : "Buzzer modülünün S bacağı (en soldaki) Arduino'nun 6 numaralı pinine bağlı değil. S sütunundan 6. pine kablo tak.", [sg, "U:D6"]); }
+  }
+  function kontrol13() {
+    const H_ = [], N = ag(false);
+    const ekle = (m, v = []) => H_.push({ m, v });
+    if (N.ayni("U:5V", "U:GND")) { ekle("⚠️ KISA DEVRE: 5V ile GND birbirine bağlı! Gerçek devrede Arduino zarar görür. Kırmızı (5V) ve siyah (GND) kablolarını kontrol et.", kabloIdx((e) => N.ayni(e.a, "U:5V"))); return H_; }
+    if (!kartaDokunuyor(N, "5V")) ekle("Arduino'nun 5V pini breadboard'a bağlı değil. 5V'tan + (kırmızı çizgili) hatta bir kablo tak.", ["U:5V"]);
+    if (!kartaDokunuyor(N, "GND1") && !kartaDokunuyor(N, "GND2") && !kartaDokunuyor(N, "GND3")) ekle("Arduino'nun GND pini breadboard'a bağlı değil. GND'den − (mavi çizgili) hatta bir kablo tak.", ["U:GND1"]);
+    const Hc = elemanlar("hc")[0], Bz = elemanlar("bzm")[0], L = elemanlar("led")[0], eksik = [];
+    if (!Hc) eksik.push("mesafe sensörü"); if (!Bz) eksik.push("buzzer modülü"); if (!L) eksik.push("LED"); if (!direncler("220Ω").length) eksik.push("220Ω direnç");
+    if (eksik.length) ekle(`Malzeme kutusunda takılmamış parça var: ${eksik.join(", ")}.`);
+    hcKontrol(N, ekle, Hc); bzKontrol(N, ekle, Bz); ledKontrol(N, ekle, L);
     return H_;
   }
+  const buzzerOtuyor = (cik) => { const Bz = elemanlar("bzm")[0]; if (!Bz) return false; const N = ag(false), [sg, ar, ey] = bzBac(Bz);
+    return N.ayni(ar, "U:5V") && N.ayni(ey, "U:GND") && N.ayni(sg, "U:D6") && cik.D6 === 1; };
+  // gerçek bip sesi (Web Audio): "Kodu yükle" dokunuşuyla açılır
+  let SES = null;
+  function sesAc() { try { if (!SES) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const ac = new C(), o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = 2300; g.gain.value = 0; o.connect(g); g.connect(ac.destination); o.start(); SES = { ac, g }; } if (SES.ac.state === "suspended") SES.ac.resume(); } catch (e) { SES = null; } }
+  function sesYap(acik) { if (!SES) return; const v = acik && S.sesAcik !== false ? .06 : 0; if (SES.v !== v) { SES.g.gain.setTargetAtTime(v, SES.ac.currentTime, .005); SES.v = v; } }
   function mesafeOku() { // sensör doğru bağlıysa sürgüdeki mesafe, değilse yankı yok (999)
     const Hc = elemanlar("hc")[0]; if (!Hc) return 999;
     const N = ag(false), [v, tr, ec, g] = hcBac(Hc);
@@ -260,9 +312,13 @@
     const cik = {};
     const G = { oku: pinOku, analog: analogOku, mesafe: mesafeOku, durum: S, hemen: (t) => seriYaz(String(t)), yaz: (p, v) => { cik[p] = v === null ? (Math.random() < .5 ? 1 : 0) : v; }, seri: (v) => { if (++seriSay % (HD.mesafe ? 12 : 4) === 0) seriYaz(String(v)); } };
     HD.calis(G);
-    S.led = ledler(cik); ciz();
+    S.led = ledler(cik);
+    if (HD.buzzer) { S.otuyor = buzzerOtuyor(cik); sesYap(S.otuyor); }
+    ciz();
     if (HD.isik) { const v = analogOku("A0"); $("#isikDeger").textContent = `A0 = ${v} → ${v < 300 ? "karanlık: LED yanmalı" : "aydınlık: LED sönük kalmalı"}`; }
-    if (HD.mesafe) { const cm = mesafeOku(), kal = S.faz === "sari" ? 3 - (Date.now() - S.t0) / 1000 : S.faz === "kirmizi" ? 10 - (Date.now() - S.t0) / 1000 : 0, AD = { yesil: "🟢 YEŞİL", sari: "🟡 SARI", kirmizi: "🔴 KIRMIZI" };
+    if (HD.buzzer) { const cm = mesafeOku(), D = { uzak: "🔇 susuyor (50 cm'den uzak)", bip: "🔔 bip bip (yaklaştıkça sıklaşır)", yakin: "🔊 sürekli ötüyor + LED (5 cm'den yakın)" }, g = S.gor13 || {};
+      $("#mesafeDeger").innerHTML = `Sensör: <b>${cm === 999 ? "yankı yok (bağlantıyı kontrol et)" : cm + " cm"}</b> · Kod: <b>${D[S.durum13] || "-"}</b><br><small>Denediklerin: ${g.uzak ? "✅" : "⬜"} uzak · ${g.bip ? "✅" : "⬜"} bip bip · ${g.yakin ? "✅" : "⬜"} çok yakın</small>`; }
+    else if (HD.mesafe) { const cm = mesafeOku(), kal = S.faz === "sari" ? 3 - (Date.now() - S.t0) / 1000 : S.faz === "kirmizi" ? 10 - (Date.now() - S.t0) / 1000 : 0, AD = { yesil: "🟢 YEŞİL", sari: "🟡 SARI", kirmizi: "🔴 KIRMIZI" };
       $("#mesafeDeger").innerHTML = `Sensör: <b>${cm === 999 ? "yankı yok (bağlantıyı kontrol et)" : cm + " cm"}</b> · Kodun yaktığı: <b>${AD[S.faz] || "-"}</b>${kal > 0 ? ` (${Math.ceil(kal)} sn kaldı)` : ""}${S.faz === "yesil" && S.elBekle ? " · elini çekince yeni yaya beklenir" : ""}`; }
     const yanik = Object.values(S.led).some(Boolean);
     if (HD.tamam) { if (S.hatasiz && !S.bitti && HD.tamam(S, yanik)) { S.bitti = true; bitir(); } return; }
@@ -310,7 +366,7 @@
   }
   function kutu() {
     const M = HD.malzeme, renkSay = (r) => S.el.filter((e) => e.t === "led" && e.renk === r).length;
-    const takili = { buton: elemanlar("buton").length, ldr: elemanlar("ldr").length, led: elemanlar("led").length, ledK: renkSay("kirmizi"), ledS: renkSay("sari"), ledY: renkSay("yesil"), hc: elemanlar("hc").length, r220: direncler("220Ω").length, r10k: direncler("10kΩ").length };
+    const takili = { buton: elemanlar("buton").length, ldr: elemanlar("ldr").length, led: elemanlar("led").length, ledK: renkSay("kirmizi"), ledS: renkSay("sari"), ledY: renkSay("yesil"), hc: elemanlar("hc").length, bzm: elemanlar("bzm").length, r220: direncler("220Ω").length, r10k: direncler("10kΩ").length };
     const kalan = {}; Object.keys(M).forEach((id) => { kalan[id] = M[id] - (takili[id] || 0); });
     let s = `<rect x="630" y="20" width="350" height="280" rx="14" fill="#fff" stroke="#ced4da" stroke-width="2"/><text x="805" y="46" text-anchor="middle" font-size="16" font-weight="800" fill="#212529">Malzeme kutusu · dokun, sonra tak</text>`;
     const sira = Object.keys(M), kucuk = sira.length > 4, w = kucuk ? 104 : 160;
@@ -323,6 +379,7 @@
     s += kart("led", "Kırmızı LED", ledSimge("#e03131"));
     s += kart("ledK", "Kırmızı LED", ledSimge(LRENK.kirmizi.ac)) + kart("ledS", "Sarı LED", ledSimge(LRENK.sari.ac)) + kart("ledY", "Yeşil LED", ledSimge(LRENK.yesil.ac));
     s += kart("hc", "Mesafe sensörü", (x, y) => `<rect x="${x - 52}" y="${y - 26}" width="104" height="46" rx="5" fill="#1971c2" stroke="#0b4f8a" stroke-width="2"/><circle cx="${x - 26}" cy="${y - 3}" r="17" fill="#dee2e6" stroke="#495057" stroke-width="3"/><circle cx="${x + 26}" cy="${y - 3}" r="17" fill="#dee2e6" stroke="#495057" stroke-width="3"/>` + [-21, -7, 7, 21].map((a) => `<line x1="${x + a}" y1="${y + 20}" x2="${x + a}" y2="${y + 36}" stroke="#adb5bd" stroke-width="3"/>`).join(""));
+    s += kart("bzm", "Buzzer modülü", (x, y) => `<rect x="${x - 38}" y="${y - 30}" width="76" height="58" rx="5" fill="#1b1b1b"/><circle cx="${x}" cy="${y - 4}" r="26" fill="#0b0b0b" stroke="#000" stroke-width="2"/><circle cx="${x}" cy="${y - 4}" r="17" fill="#f1f3f5"/>` + [-14, 0, 14].map((a) => `<line x1="${x + a}" y1="${y + 28}" x2="${x + a}" y2="${y + 40}" stroke="#adb5bd" stroke-width="3"/>`).join(""));
     s += kart("r220", "220Ω direnç", (x, y) => dirSimge(x, y, "220Ω"));
     s += kart("r10k", "10kΩ direnç", (x, y) => dirSimge(x, y, "10kΩ"));
     return s;
@@ -341,6 +398,11 @@
         + `<path d="M${xa} ${ya} L${mx - 6} ${ust + 14}" stroke="#adb5bd" stroke-width="3.5"/><path d="M${xk} ${yk} L${mx + 6} ${ust + 14}" stroke="#adb5bd" stroke-width="3.5"/>`
         + `<circle cx="${mx}" cy="${ust}" r="17" fill="${yan ? R.yan : R.son}" stroke="rgba(0,0,0,.45)" stroke-width="2" opacity="${yan || !S.calisiyor ? 1 : .55}"/><circle cx="${mx - 5}" cy="${ust - 6}" r="5" fill="#fff" opacity="${yan ? .95 : .5}"/>`
         + `<circle cx="${xa}" cy="${ya}" r="5" fill="#ced4da" stroke="#212529" stroke-width="2"/><circle cx="${xk}" cy="${yk}" r="5" fill="#ced4da" stroke="#212529" stroke-width="2"/><text x="${xa}" y="${ya + 22}" text-anchor="middle" font-size="13" font-weight="800" fill="${R.yazi}">+</text>`; }
+    if (e.t === "bzm") { const bx = bzBac(e).map((p) => xy(p)), x0 = bx[0][0] - 26, x1 = bx[2][0] + 26, y = bx[0][1], cx = (x0 + x1) / 2, on = S.calisiyor && S.otuyor;
+      return `<rect x="${x0}" y="${y - 92}" width="${x1 - x0}" height="70" rx="6" fill="#1b1b1b" stroke="#000" stroke-width="2" opacity=".97"/>`
+        + `<circle cx="${cx}" cy="${y - 60}" r="30" fill="#0b0b0b" stroke="${on ? "#fab005" : "#000"}" stroke-width="${on ? 4 : 2}"/><circle cx="${cx}" cy="${y - 60}" r="20" fill="#f1f3f5"/><text x="${cx}" y="${y - 57}" text-anchor="middle" font-size="7" font-weight="700" fill="#495057">BUZZER</text>`
+        + (on ? [36, 46, 56].map((r) => `<path d="M${cx + r * .7} ${y - 60 - r * .7} a${r} ${r} 0 0 1 0 ${r * 1.4}" fill="none" stroke="#fab005" stroke-width="3" opacity=".9"/>`).join("") + `<text x="${cx + 34}" y="${y - 74}" font-size="20">🔊</text>` : "")
+        + bx.map(([x], k) => `<line x1="${x}" y1="${y - 22}" x2="${x}" y2="${y}" stroke="#adb5bd" stroke-width="3.5"/><text x="${x}" y="${y - 26}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${["S", "+", "−"][k]}</text><circle cx="${x}" cy="${y}" r="5" fill="#ced4da" stroke="#212529" stroke-width="2"/>`).join(""); }
     if (e.t === "hc") { const bx = hcBac(e).map((p) => xy(p)), x0 = bx[0][0] - 34, x1 = bx[3][0] + 34, y = bx[0][1], cx = (x0 + x1) / 2;
       return `<rect x="${x0}" y="${y - 84}" width="${x1 - x0}" height="62" rx="6" fill="#1971c2" stroke="#0b4f8a" stroke-width="2.5" opacity=".96"/>`
         + `<circle cx="${cx - 40}" cy="${y - 56}" r="22" fill="#dee2e6" stroke="#495057" stroke-width="4"/><circle cx="${cx + 40}" cy="${y - 56}" r="22" fill="#dee2e6" stroke="#495057" stroke-width="4"/><circle cx="${cx - 40}" cy="${y - 56}" r="9" fill="#868e96"/><circle cx="${cx + 40}" cy="${y - 56}" r="9" fill="#868e96"/>`
@@ -359,7 +421,7 @@
   }
 
   // ---------- etkileşim ----------
-  const dolu = (p) => S.el.some((e) => e.a === p || e.b === p || e.k === p || (e.t === "buton" && ["d" + e.c, "d" + (e.c + 2), "g" + e.c, "g" + (e.c + 2)].includes(p)) || (e.t === "hc" && hcBac(e).includes(p)));
+  const dolu = (p) => S.el.some((e) => e.a === p || e.b === p || e.k === p || (e.t === "buton" && ["d" + e.c, "d" + (e.c + 2), "g" + e.c, "g" + (e.c + 2)].includes(p)) || (e.t === "hc" && hcBac(e).includes(p)) || (e.t === "bzm" && bzBac(e).includes(p)));
   const IPUCU = {
     kablo: "Kablo: önce bir uca (delik ya da Arduino pini), sonra öbür uca dokun.",
     buton: "Buton: oluğun üstüne oturur. Butonun sol üst bacağının gireceği sütundaki herhangi bir deliğe dokun.",
@@ -368,6 +430,7 @@
     r220: "220Ω direnç: iki bacağının gireceği iki deliğe sırayla dokun.", r10k: "10kΩ direnç: iki bacağının gireceği iki deliğe sırayla dokun.",
     ledK: "Kırmızı LED: önce UZUN bacağın (+) gireceği deliğe, sonra kısa bacağın (−) gireceği yandaki deliğe dokun.", ledS: "Sarı LED: önce UZUN bacağın (+) gireceği deliğe, sonra kısa bacağın (−) gireceği yandaki deliğe dokun.", ledY: "Yeşil LED: önce UZUN bacağın (+) gireceği deliğe, sonra kısa bacağın (−) gireceği yandaki deliğe dokun.",
     hc: "Mesafe sensörü: en üst sıraya (a) takılır. VCC bacağının (en soldaki) gireceği sütundaki bir deliğe dokun; 4 bacak yan yana yerleşir.",
+    bzm: "Buzzer modülü: en üst sıraya (a) takılır. S bacağının (en soldaki) gireceği sütundaki bir deliğe dokun; 3 bacak yan yana yerleşir: S, +, −.",
     sil: "Silgi: silmek istediğin kabloya ya da parçaya dokun."
   };
   function modSec(m) { if (S.calisiyor) return toast("Önce ⏹ Durdur'a bas, sonra devreyi düzenle."); S.mod = m; S.bekle = null; $("#ipucu").classList.remove("ipucu-hata"); $("#ipucu").textContent = IPUCU[m] || ""; arac(); ciz(); }
@@ -397,6 +460,10 @@
       const cc = Math.min(Math.max(+p.slice(1), 1), NC - 3), bac = [0, 1, 2, 3].map((i) => "a" + (cc + i));
       if (bac.some(dolu)) return toast("Bu deliklerden biri dolu; başka bir sütun seç.");
       return ekle({ t: "hc", c: cc }); }
+    if (m === "bzm") { if (p.startsWith("U:") || !UST.includes(p[0])) return toast("Buzzer modülünü breadboard'un üst yarısına tak (a–e sıraları); en üst sıraya (a) oturur.");
+      const cc = Math.min(Math.max(+p.slice(1), 1), NC - 2), bac = [0, 1, 2].map((i) => "a" + (cc + i));
+      if (bac.some(dolu)) return toast("Bu deliklerden biri dolu; başka bir sütun seç.");
+      return ekle({ t: "bzm", c: cc }); }
     if (dolu(p)) return toast("Bu delik dolu. Başka bir delik seç ya da Silgi ile oradakini çıkar.");
     if (!S.bekle) { if ((/^led/.test(m) || m === "ldr" || m === "r220" || m === "r10k") && p.startsWith("U:")) return toast("Parçalar breadboard'a takılır; Arduino'ya kabloyla bağlanır.");
       S.bekle = p; $("#ipucu").classList.remove("ipucu-hata"); $("#ipucu").textContent = /^led/.test(m) ? "Şimdi kısa bacağın (−) gireceği deliğe dokun (uzun bacağın hemen yanı)." : "Şimdi öbür uca dokun."; return ciz(); }
@@ -413,7 +480,7 @@
     if (S.mod === "sil" && !S.calisiyor) { const g = t.closest("[data-e]") || (t.dataset.p && eAt(t.dataset.p)); if (g) { const i = typeof g === "number" ? g : +g.dataset.e; S.el.splice(i, 1); S.vurgu = []; kaydet(); ciz(); sonucTemizle(); uyariTazele(); } return; }
     if (t.dataset.p) return nokta(t.dataset.p);
   }
-  const eAt = (p) => { const i = S.el.findIndex((e) => e.a === p || e.b === p || e.k === p || (e.t === "buton" && ["d" + e.c, "d" + (e.c + 2), "g" + e.c, "g" + (e.c + 2)].includes(p)) || (e.t === "hc" && hcBac(e).includes(p))); return i >= 0 ? i : null; };
+  const eAt = (p) => { const i = S.el.findIndex((e) => e.a === p || e.b === p || e.k === p || (e.t === "buton" && ["d" + e.c, "d" + (e.c + 2), "g" + e.c, "g" + (e.c + 2)].includes(p)) || (e.t === "hc" && hcBac(e).includes(p)) || (e.t === "bzm" && bzBac(e).includes(p))); return i >= 0 ? i : null; };
 
   function arac() {
     $("#araclar").innerHTML = `<button data-m="kablo" class="${S.mod === "kablo" ? "secili" : ""}">🔌 Kablo</button>`
@@ -430,7 +497,7 @@
     $("#sonuc").innerHTML = `<div>Kod Arduino'ya yükleniyor…</div>`;
   }
   function basla() {
-    const H_ = HD.kontrol(); S.hatasiz = !H_.length; S.gordu = false; S.faz = null; S.tur = false; S.elBekle = false;
+    const H_ = HD.kontrol(); S.hatasiz = !H_.length; S.gordu = false; S.faz = null; S.tur = false; S.elBekle = false; S.gor13 = {}; S.durum13 = null; S.bipT = 0; if (HD.buzzer) sesAc();
     S.vurgu = H_.flatMap((h) => h.v);
     kayitGonder("Yükleme", { hata: H_.length, ilk: H_.length ? H_[0].m : "", uyari: S.uyari || 0 });
     if (H_.length) $("#sonuc").innerHTML = `<div class="hata"><b>❌ Devre henüz doğru değil.</b> Kod yüklendi ama devrede ${H_.length} sorun var. Yanıp sönen yerlere bak:</div>` + H_.slice(0, 3).map((h, i) => `<div class="hata">${i + 1}) ${esc(h.m)}</div>`).join("") + `<div>Düzeltmek için ⏹ Durdur'a bas.</div>`;
@@ -438,7 +505,7 @@
     S.calisiyor = true; $("#btnYukle").textContent = "⏹ Durdur ve düzenle"; ciz();
     dongu = setInterval(calistir, 60);
   }
-  function durdur() { clearInterval(dongu); S.calisiyor = false; S.faz = null; S.basili = false; S.led = {}; $("#btnYukle").textContent = "⚡ Kodu yükle"; $("#yukIl").style.width = "0"; ciz(); }
+  function durdur() { clearInterval(dongu); S.calisiyor = false; S.faz = null; S.otuyor = false; sesYap(false); S.basili = false; S.led = {}; $("#btnYukle").textContent = "⚡ Kodu yükle"; $("#yukIl").style.width = "0"; ciz(); }
   function sonucTemizle() { if (!S.calisiyor) $("#sonuc").innerHTML = ""; }
 
   // ---------- tamamlama kodu (öğretmen doğrular) ----------
@@ -498,7 +565,7 @@
         <details id="sema"><summary>📐 Takıldım: bağlantı şemasını göster</summary><div id="semaIc"></div></details></div>
       <div class="kart" style="margin-top:12px"><button class="ana" id="btnYukle" style="width:100%">⚡ Kodu yükle</button><div class="ilerleme"><i id="yukIl"></i></div><div id="sonuc"></div></div>
       ${HD.isik ? `<div class="kart" style="margin-top:12px"><h2>☀️ Ortam ışığı</h2><div class="isik-satir"><button id="isik0" title="Karart">🌙</button><input type="range" id="isik" min="0" max="100" value="${S.isik}"><button id="isik1" title="Aydınlat">☀️</button></div><div id="isikDeger"><small>Kodu yükleyince A0 değeri burada görünür.</small></div></div>` : ""}
-      ${HD.mesafe ? `<div class="kart" style="margin-top:12px"><h2>✋ Elinin sensöre uzaklığı</h2><div class="isik-satir"><button id="mes0" title="Yaklaştır" style="font-size:16px;white-space:nowrap">✋ 3 cm</button><input type="range" id="mesafe" min="2" max="60" value="${S.mesafe}"><button id="mes1" title="Uzaklaştır" style="font-size:16px;white-space:nowrap">40 cm</button></div><div id="mesafeDeger"><small>Kodu yükleyince sensörün ölçtüğü mesafe ve lambanın durumu burada görünür.</small></div></div>` : ""}
+      ${HD.mesafe ? `<div class="kart" style="margin-top:12px"><h2>✋ Elinin sensöre uzaklığı</h2><div class="isik-satir">${(HD.mesafeDugme || [[3, "✋ 3 cm"]]).slice(0, 1).map(([v, t]) => `<button class="mesD" data-v="${v}" style="font-size:16px;white-space:nowrap">${t}</button>`).join("")}<input type="range" id="mesafe" min="2" max="${HD.mesafeMax || 60}" value="${S.mesafe}">${(HD.mesafeDugme || [[3], [40, "40 cm"]]).slice(1).map(([v, t]) => `<button class="mesD" data-v="${v}" style="font-size:16px;white-space:nowrap">${t}</button>`).join("")}</div>${HD.buzzer ? `<label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="sesAcik" checked> 🔊 Buzzer sesini hoparlörden çal</label>` : ""}<div id="mesafeDeger"><small>Kodu yükleyince sensörün ölçtüğü mesafe ve lambanın durumu burada görünür.</small></div></div>` : ""}
       <div class="kart" style="margin-top:12px"><h2>Seri Monitör</h2><div id="seri"></div><small>${esc(HD.seriNot)}</small></div>
       <div class="kart" style="margin-top:12px"><details><summary>💾 Hazır kod (Arduino'ya yüklenecek)</summary><pre class="kod">${esc(kod)}</pre></details></div></aside></main>`;
     arac(); modSec("kablo"); S.kesin = kesinler().map((h) => h.m);
@@ -512,7 +579,7 @@
       if (b.dataset.temiz !== undefined && !S.calisiyor && confirm("Bütün parçalar ve kablolar sökülsün mü?")) { S.el = []; S.vurgu = []; kaydet(); ciz(); sonucTemizle(); uyariTazele(); } });
     $("#btnYukle").onclick = yukle;
     if (HD.isik) { const ayarla = (v) => { S.isik = v; $("#isik").value = v; if (!S.calisiyor) ciz(); }; $("#isik").oninput = (e) => ayarla(+e.target.value); $("#isik0").onclick = () => ayarla(5); $("#isik1").onclick = () => ayarla(95); }
-    if (HD.mesafe) { const ayarla = (v) => { S.mesafe = v; $("#mesafe").value = v; if (!S.calisiyor) ciz(); }; $("#mesafe").oninput = (e) => ayarla(+e.target.value); $("#mes0").onclick = () => ayarla(3); $("#mes1").onclick = () => ayarla(40); }
+    if (HD.mesafe) { const ayarla = (v) => { S.mesafe = v; $("#mesafe").value = v; if (!S.calisiyor) ciz(); }; $("#mesafe").oninput = (e) => ayarla(+e.target.value); document.querySelectorAll(".mesD").forEach((x) => { x.onclick = () => ayarla(+x.dataset.v); }); if (HD.buzzer) $("#sesAcik").onchange = (e) => { S.sesAcik = e.target.checked; sesYap(S.otuyor); }; }
     $("#sema").addEventListener("toggle", () => { if ($("#sema").open) { S.ipucu++; if (window.DEVRE && DEVRE.H[HN]) $("#semaIc").innerHTML = DEVRE.svg(DEVRE.H[HN][HD.v || 0]) + DEVRE.tablo(DEVRE.H[HN][HD.v || 0], true); } });
     const b = oku("tekrar.bitti." + HN + "." + (ogr.kod || ogr.ad), null); if (b) $("#sonuc").innerHTML = `<div class="iyi">Bu tekrarı daha önce tamamladın. Kodun: <b>${esc(b.kod)}</b></div>`;
   }
