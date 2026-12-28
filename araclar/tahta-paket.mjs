@@ -13,7 +13,7 @@ for (const d of ['img', 'video', 'js', 'css']) fs.cpSync(path.join(KOK, d), path
 const esbuild = process.argv[3];
 const derle = (dosya) => execFileSync(process.execPath, [esbuild, dosya, '--target=chrome52', '--allow-overwrite', '--log-level=error', `--outfile=${dosya}`, '--charset=utf8']);
 for (const f of fs.readdirSync(path.join(HEDEF, 'js'))) derle(path.join(HEDEF, 'js', f));
-derle(path.join(HEDEF, 'css', 'masa.css'));
+for (const f of ['masa.css', 'tema.css']) derle(path.join(HEDEF, 'css', f));
 
 let h = fs.readFileSync(path.join(KOK, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 h = h.replace('<script>if (location.protocol.startsWith("http"))', '<script>document.documentElement.className = "uygulama"; if (!location.hash) location.hash = "dokun";</script>\n<script>if (location.protocol.startsWith("http"))');
