@@ -139,21 +139,98 @@
   function seritCiz() {
     const w = simdikiHafta(), t = tatilBul(bugun), dersVar = bugun >= iso(TK.baslangic) && bugun <= iso(TK.bitis);
     const gl = GN.filter((g) => isoYaz(bugun) >= g.bas && isoYaz(bugun) <= g.bit);
-    $("#bugun").innerHTML = `<span>Bugün <b>${tarihYaz(bugun)}</b></span>` +
+    zilCiz(); kisiCiz();
+    if (!$("#bugun")) return; // şerit yalnız Yıllık Plan sayfasında
+    const hs = haftalar(), sira = hs.filter((x) => x.bas <= bugun).length, yuzde = Math.round(sira / hs.length * 100), dersler = bugunDersleri();
+    $("#bugun").innerHTML = `<span class="bs-ikon">${ikon("takvim", 26)}</span><span class="bs-yazi"><span>Bugün: ${tarihYaz(bugun)}</span>` +
       (t ? `<span class="rozet tatil">Tatil: ${esc(t.ad)}</span>` : "") +
-      (dersVar ? `<span>${esc(PD.planlar[plan].ad)} · <a href="#hafta/${w.no}"><b>${w.no}. hafta</b> — ${esc(w.etkinlik)}</a> · ${isGunuSay(w)} iş günü</span>` : "<span>Ders yılı dışında</span>") +
-      gl.map((g) => `<span class="rozet ${g.tur}">${esc(g.ad)}</span>`).join("") + bugunDersleri() + projeSerit();
+      (dersVar ? `<a href="#hafta/${w.no}"><b>${w.no}. Hafta:</b> ${esc(haftaAdi(w))} (${gunYaz(isGunuSay(w))} iş günü)</a>` : "<span>Ders yılı dışında</span>") +
+      gl.map((g) => `<span class="rozet ${g.tur}">${esc(g.ad)}</span>`).join("") +
+      (dersler.length ? `<span>Bugünkü derslerim: ${dersler.map((d) => `<a href="#" data-git="${d.k}/${d.no}">${esc(d.ad)}</a>`).join(", ")}</span>` : "") + projeSerit() + `</span>
+      <span class="bs-ilerleme"><span>Yıllık Plan İlerlemesi</span><span class="bs-cubuk"><i style="width:${yuzde}%"></i></span><span>${sira} / ${hs.length} Hafta</span><b>%${yuzde}</b></span>`;
   }
 
-  function bugunDersleri() {
-    if (tatilBul(bugun)) return "";
-    const g = bugun.getDay(), D = Object.entries(TK.program).filter(([, p]) => p[g]);
-    const linkler = D.map(([k, p]) => { const w = PD.planlar[k].haftalar.find((x) => bugun >= x.bas && bugun <= x.bit);
-      return w ? `<a href="#" data-git="${k}/${w.no}">${esc(PD.planlar[k].ad)} (${p[g]} saat)</a>` : ""; }).filter(Boolean);
-    return linkler.length ? `<span>· Bugünkü derslerim: ${linkler.join(", ")}</span>` : "";
+  function bugunDersleri() { // [{ k: program, no: hafta, ad }]
+    if (tatilBul(bugun)) return [];
+    const g = bugun.getDay();
+    return Object.entries(TK.program).filter(([, p]) => p[g]).map(([k, p]) => { const w = PD.planlar[k].haftalar.find((x) => bugun >= x.bas && bugun <= x.bit);
+      return w && { k, no: w.no, ad: `${PD.planlar[k].ad} (${p[g]} saat)` }; }).filter(Boolean);
   }
   document.addEventListener("click", (e) => { const a = e.target.closest("[data-git]"); if (!a) return; e.preventDefault();
-    const [k, n] = a.dataset.git.split("/"); planSec(k); location.hash = `hafta/${n}/gunluk`; });
+    const [k, n, sekme] = a.dataset.git.split("/"); if (k !== plan) planSec(k); location.hash = `hafta/${n}/${sekme || "gunluk"}`; });
+
+  // ---------- sayfa üstü: ad, bildirim zili, öğretmen düğmesi, arama ----------
+  const { ikon, resim } = ARAYUZ;
+  const haftaAdi = (w) => ARAYUZ.baslikYap(w.etkinlik.replace(/\s*\(2 saat\)/g, ""));
+  const temaAdi = (w) => `${w.temaNo}. Tema: ${ARAYUZ.baslikYap(w.tema.replace(/\s*\(2 saat\)/g, ""))}`;
+  const gunYaz = (n) => String(n).replace(".", ",");
+  // Sayfaların pastel başlık bandı: renkli resim, başlık, açıklama, düğmeler; sağ resim yalnız geniş ekranda görünür.
+  const hero = (r, baslik, aciklama, dugmeler = "", sag = "") => `<div class="ust-baslik hero"><span class="hero-resim">${resim(r, 76)}</span><div class="hero-yazi"><h1>${baslik}</h1><p>${aciklama}</p></div>${sag ? `<span class="hero-sag">${resim(sag, 84)}</span>` : ""}${dugmeler ? `<div class="dugmeler">${dugmeler}</div>` : ""}</div>`;
+
+  function cubukCiz(yol, no) {
+    const P = PD.planlar[plan];
+    if (yol === "plan") $("#cubukBas").innerHTML = `<div class="cubuk-baslik"><h1>${esc(P.ad)} Yıllık Planı</h1><span class="yil-rozet">${ikon("ay", 20)}2026–2027 Eğitim Öğretim Yılı</span></div><p>Haftaya dokunun: kazanım, etkinlik, günlük plan, sunum ve çalışma kâğıtları açılır.</p>`;
+    else { const m = ARAYUZ.MENU.find((x) => x && x[0] === yol); $("#cubukBas").innerHTML = `<div class="cubuk-ad">${esc(yol === "hafta" ? `${no}. Hafta` : m ? m[1] : "")}</div>${yol === "hafta" || yol === "bu-hafta" ? `<p>${esc(P.ad)}</p>` : ""}`; }
+    ARAYUZ.aktif(yol === "hafta" ? "plan" : yol);
+  }
+
+  function bildirimler() {
+    const L = [], t = tatilBul(bugun), bs = isoYaz(bugun), b7 = isoYaz(gunEkle(bugun, 7));
+    if (t) L.push({ r: "tatil", ad: `Bugün tatil: ${t.ad}`, alt: tarihYaz(bugun), git: "href=\"#plan\"" });
+    bugunDersleri().forEach((d) => L.push({ r: "takvim", ad: d.ad, alt: `Bugünkü ders · ${d.no}. hafta günlük planı`, git: `href="#" data-git="${d.k}/${d.no}"` }));
+    projeler.filter((p) => p.durum !== "tamam" && p.sonTarih && kalanGun(p.sonTarih) >= 0 && kalanGun(p.sonTarih) <= 30)
+      .forEach((p) => L.push({ r: "roket", ad: p.ad, alt: `${PROJE_TUR[p.tur].ad} · son tarihe ${kalanGun(p.sonTarih)} gün`, git: `href="#projeler/${p.tur}"` }));
+    GN.filter((g) => g.bit >= bs && g.bas <= b7).forEach((g) => L.push({ r: "ozelgun", ad: g.ad, alt: kisaTarih(iso(g.bas), iso(g.bit)), git: `href="#gunler/hepsi/${g.id}"` }));
+    return L;
+  }
+  const zilImza = (L) => isoYaz(bugun) + L.map((x) => x.ad).join("|");
+  function zilCiz() {
+    const L = bildirimler();
+    $("#btnZil").classList.toggle("yeni", L.length > 0 && localStorage.getItem("masa.zil") !== zilImza(L));
+    $("#zilPanel").innerHTML = `<b class="zp-baslik">Bugün ve yaklaşanlar</b>` + (L.length ? L.map((x) => `<a ${x.git}>${resim(x.r, 34)}<span><b>${esc(x.ad)}</b><small>${esc(x.alt)}</small></span></a>`).join("") : `<p class="not">Bugün ders, önümüzdeki 7 günde özel gün ve 30 gün içinde proje son tarihi yok.</p>`);
+  }
+  function kisiCiz() {
+    const A = (ayar.ogretmen || "").trim().split(/\s+/).filter(Boolean), b = $("#btnKisi");
+    b.innerHTML = A.length ? esc((A[0][0] + (A.length > 1 ? A[A.length - 1][0] : "")).toLocaleUpperCase("tr")) : ikon("kisi", 24);
+    b.title = A.length ? `${ayar.ogretmen} · Ayarlar` : "Ayarlar";
+  }
+  function panelAc(ac) { $("#zilPanel").hidden = !ac; $("#btnZil").setAttribute("aria-expanded", ac); if (ac) { localStorage.setItem("masa.zil", zilImza(bildirimler())); $("#btnZil").classList.remove("yeni"); } }
+
+  const sade = (s) => String(s || "").toLocaleLowerCase("tr").replace(/[çğıöşüâîû]/g, (c) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" }[c]));
+  let dizin = [];
+  function dizinKur() { // aranabilir her şey: { r: resim, ad, alt, git, ek: görünmeyen aranan metin }
+    const D = [];
+    [plan, ...GRUP_PLAN.filter((k) => k !== plan)].forEach((k) => PD.planlar[k].haftalar.forEach((w) => D.push({ r: ARAYUZ.konuResmi(w.etkinlik), ad: `${w.no}. Hafta: ${haftaAdi(w)}`, alt: `${PD.planlar[k].ad} · ${temaAdi(w)}`, git: `href="#" data-git="${k}/${w.no}/etkinlik"`, ek: `${w.kazanimlar.join(" ")} ${w.icerik} ${w.materyal}` })));
+    ARAYUZ.MENU.filter(Boolean).forEach(([y, ad]) => D.push({ r: "kitap", ad, alt: "Sayfa", git: `href="${y.endsWith(".html") ? y : "#" + y}"` }));
+    GN.forEach((g) => D.push({ r: "ozelgun", ad: g.ad, alt: `Belirli gün · ${kisaTarih(iso(g.bas), iso(g.bit))}`, git: `href="#gunler/hepsi/${g.id}"`, ek: g.amac }));
+    projeler.forEach((p) => D.push({ r: "roket", ad: p.ad, alt: `${PROJE_TUR[p.tur].ad} projesi`, git: `href="#projeler/${p.tur}"`, ek: `${p.aciklama || ""} ${p.kategori || ""}` }));
+    window.CANVA.etkinlikler.forEach((c, i) => D.push({ r: "palet", ad: c.ad, alt: `Canva · ${AYLAR[c.ay]}`, git: `href="#canva/${i}"`, ek: `${c.beceri} ${c.amac}` }));
+    Object.entries(KL.programlar).forEach(([k, p]) => p.haftalar.forEach((w, i) => D.push({ r: "zar", ad: w.ad, alt: `Çocuk Kulübü · ${p.ad} · ${i + 1}. hafta`, git: `href="#kulup/${k}/${i}"`, ek: `${w.amac} ${(w.oyunlar || []).join(" ")}` })));
+    Object.keys(DKO()).forEach((o) => D.push({ r: "dokun", ad: o, alt: "Dokunarak Etkinlik", git: `href="#dokun/${encodeURIComponent(o)}"` }));
+    return D.map((d) => ({ ...d, a: sade(d.ad), t: sade(`${d.ad} ${d.alt} ${d.ek || ""}`) }));
+  }
+  function araYap() {
+    const s = sade($("#ara").value).trim(), K = s.split(/\s+/), S = $("#araSonuc");
+    S.hidden = !s; $("#ara").setAttribute("aria-expanded", !!s); if (!s) return;
+    const B = dizin.filter((d) => K.every((k) => d.t.includes(k)));
+    const L = [...B.filter((d) => K.every((k) => d.a.includes(k))), ...B.filter((d) => !K.every((k) => d.a.includes(k)))].slice(0, 12);
+    S.innerHTML = L.length ? L.map((d) => `<a ${d.git}>${resim(d.r, 34)}<span><b>${esc(d.ad)}</b><small>${esc(d.alt)}</small></span></a>`).join("") : `<p class="not">“${esc($("#ara").value)}” için sonuç yok.</p>`;
+  }
+  $("#ara").addEventListener("focus", () => { dizin = dizinKur(); araYap(); });
+  $("#ara").addEventListener("input", araYap);
+  $(".cubuk-ara").addEventListener("keydown", (e) => {
+    const L = [...$("#araSonuc").querySelectorAll("a")], i = L.indexOf(document.activeElement);
+    if (e.key === "Enter" && i < 0 && L[0]) { e.preventDefault(); L[0].click(); }
+    if (e.key === "ArrowDown" && L.length) { e.preventDefault(); L[Math.min(i + 1, L.length - 1)].focus(); }
+    if (e.key === "ArrowUp" && L.length) { e.preventDefault(); (i > 0 ? L[i - 1] : $("#ara")).focus(); }
+  });
+  $("#btnZil").onclick = () => panelAc($("#zilPanel").hidden);
+  $("#btnTema").onclick = () => ARAYUZ.temaDegis();
+  document.addEventListener("click", (e) => { // seçim yapılınca ya da dışarı tıklanınca kapanır
+    if (!e.target.closest(".cubuk-ara") || e.target.closest("#araSonuc a")) $("#araSonuc").hidden = true;
+    if (!e.target.closest(".zil-kutu") || e.target.closest("#zilPanel a")) $("#zilPanel").hidden || panelAc(false);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("#araSonuc").hidden = true; if (!$("#zilPanel").hidden) { panelAc(false); $("#btnZil").focus(); } } });
 
   // ---------- projeler: TEKNOFEST ve eTwinning ----------
   const PROJE_TUR = {
@@ -179,8 +256,7 @@
   function projelerSayfa(tur) {
     const T = PROJE_TUR[tur] ? tur : "teknofest", B = PROJE_TUR[T];
     const liste = projeler.filter((p) => p.tur === T).sort((a, b) => (a.durum === "tamam") - (b.durum === "tamam") || (a.sonTarih || "9").localeCompare(b.sonTarih || "9"));
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>Projeler</h1><p>TEKNOFEST ve eTwinning projelerinizi buraya ekleyin. Yaklaşan son tarihler üst şeritte görünür.</p></div>
-        <div class="dugmeler">${T === "etwinning" ? '<button class="dugme ana" id="pPlan">2026-27 projelerimi ekle</button><button class="dugme" id="pOdul">2027 ödül odaklı proje taslağı</button>' : ""}<button class="dugme ana" id="pYeni">+ Yeni ${B.ad} projesi</button></div></div>
+    $("#sahne").innerHTML = `${hero("roket", "Projeler", "TEKNOFEST ve eTwinning projelerinizi buradan yönetin. Yaklaşan son tarihler zil simgesinde ve Yıllık Plan'da görünür.", `${T === "etwinning" ? '<button class="dugme ana" id="pPlan">2026-27 projelerimi ekle</button><button class="dugme" id="pOdul">2027 ödül odaklı proje taslağı</button>' : ""}<button class="dugme ana" id="pYeni">+ Yeni ${B.ad} projesi</button>`)}
       <div class="sekmeler" role="tablist">${Object.entries(PROJE_TUR).map(([k, v]) => `<button role="tab" aria-selected="${k === T}" data-t="${k}">${v.ad} (${projeler.filter((p) => p.tur === k).length})</button>`).join("")}</div>
       <div class="iki-sutun"><div>${liste.length ? liste.map(projeKart).join("") : `<div class="kart"><p>Henüz ${B.ad} projesi yok.</p><button class="dugme ana" id="pYeni2">+ İlk projeyi ekle</button></div>`}</div>
         <div><div class="kart" style="margin-bottom:16px"><h3>${B.ad} hakkında</h3><p class="not" style="font-size:.92rem">${esc(B.bilgi)}</p>
@@ -419,7 +495,7 @@
     };
     const bolumDolu = (b) => { const A = (b.alanlar || []).map((a) => String(O[a.k] || "").trim()).concat((b.tablolar || []).map((t) => doluSatir(O[t.k]).length ? "x" : ""));
       return [A.filter(Boolean).length, A.length]; };
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><a href="#projeler/teknofest">‹ Projeler</a><h1 style="margin-top:6px">Ön Değerlendirme Raporu</h1>
+    $("#sahne").innerHTML = `<div class="ust-baslik hero"><span class="hero-resim">${resim("form", 76)}</span><div class="hero-yazi"><a href="#projeler/teknofest">‹ Projeler</a><h1 style="margin-top:6px">Ön Değerlendirme Raporu</h1>
         <p>${esc(p.ad)} · Öğrenciler soruları kendi cümleleriyle cevaplar; sistem cevapları rapor taslağına, prototip planına ve hazırlık takvimine dönüştürür.</p></div>
         <div class="dugmeler"><button class="dugme" id="odrOrnek">Örnek proje ile doldur</button></div></div>
       <div class="uyari">Şartname gereği proje fikri, tasarım, yazılım ve rapor öğrencilerin emeğiyle üretilmelidir; danışman yalnızca soru sorarak yol gösterir. Jüri, metinle öğrencinin yaşı arasında tutarsızlık görürse ayrıntılı teknik sorular sorabilir. Bu yüzden cevapları öğrencilerin ağzından, onların kelimeleriyle yazın.</div>
@@ -667,7 +743,7 @@
         ? `<select data-qt="${k}" data-r="${ri}" data-c="${ci}"><option></option>${secim[ci].map((o) => `<option ${r[ci] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`
         : `<input data-qt="${k}" data-r="${ri}" data-c="${ci}" value="${esc(r[ci] || "")}" ${ci === 2 && k === "kanit" ? 'placeholder="https://"' : ""}>`}</td>`).join("")}<td><button class="kopya" data-qsil="${k}:${ri}">×</button></td></tr>`).join("")}</table></div>
       <button class="dugme kucuk" data-qekle="${k}" style="margin-top:6px">+ Satır</button>`;
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><a href="#projeler/etwinning">‹ Projeler</a><h1 style="margin-top:6px">Kalite Etiketi Başvurusu</h1>
+    $("#sahne").innerHTML = `<div class="ust-baslik hero"><span class="hero-resim">${resim("dunya", 76)}</span><div class="hero-yazi"><a href="#projeler/etwinning">‹ Projeler</a><h1 style="margin-top:6px">Kalite Etiketi Başvurusu</h1>
         <p>${esc(p.ad)} · Ulusal Kalite Etiketi 5 kriter × 5 puan = 25. Etiket için baraj alt kriterleri (1b, 2a, 2c en az 3) ve yeterli toplam puan gerekir; Avrupa Kalite Etiketi'ne ortalama puanı en yüksek dörtte bir aday gösterilir.</p></div></div>
       <div class="uyari">Değerlendirici iki şeye bakar: başvuru formunda sizin yazdığınız gerekçe ve TwinSpace'te görünen kendi çalışmanız. Etiket bireyseldir; metni ortaklarla paylaşmayın, kopyalamayın (birebir aynı formlar reddedilir). Cevapları önce burada hazırlayın, sonra ESEP'teki forma kopyalayın. İngilizce önerilir, Türkçe başvuru puanı düşürmez.</div>
       <div class="iki-sutun"><div id="qlForm">
@@ -792,11 +868,12 @@
   window.addEventListener("hashchange", yonlendir);
   function yonlendir() {
     const h = location.hash.slice(1) || "plan";
-    document.querySelectorAll(".menu a").forEach((a) => a.classList.toggle("aktif", a.getAttribute("href") === "#" + h.split("/")[0]));
     const [yol, a1, a2] = h.split("/");
     if (yol === "bu-hafta") { location.replace("#hafta/" + simdikiHafta().no); return; }
+    const buHafta = yol === "hafta" && (+a1 === simdikiHafta().no || !haftalar().some((w) => w.no === +a1));
+    cubukCiz(buHafta ? "bu-hafta" : { hafta: "hafta", odr: "projeler", ql: "projeler", "dokun-serbest": "dokun" }[yol] || (ARAYUZ.MENU.some((m) => m && m[0] === yol) ? yol : "plan"), a1);
     if (yol === "hafta") haftaSayfa(+a1, a2 || "etkinlik");
-    else if (yol === "gunler") gunlerSayfa(a1 || "hepsi");
+    else if (yol === "gunler") gunlerSayfa(a1 || "hepsi", a2);
     else if (yol === "araclar") araclarSayfa();
     else if (yol === "canva") canvaSayfa(a1);
     else if (yol === "kulup") kulupSayfa(a1 || "AKIL", a2);
@@ -808,33 +885,75 @@
     else if (yol === "odr") odrSayfa(a1);
     else if (yol === "ql") qlSayfa(a1);
     else if (yol === "nasil") nasilSayfa();
+    else if (yol === "kaynaklar") kaynaklarSayfa();
     else planSayfa();
     window.scrollTo(0, 0);
   }
 
   // ---------- yıllık plan ----------
+  const GORUNUM = [["kart", "Kart Görünüm", "kart"], ["cizelge", "Zaman Çizelgesi", "cizelge"], ["liste", "Liste", "liste"]];
+  let gorunum = localStorage.getItem("masa.gorunum") || "kart", yalnizYildiz = false;
+  const yildizlar = JSON.parse(localStorage.getItem("masa.yildiz") || "{}"); // { D1: [hafta no…] }
+  const yildizli = (w) => (yildizlar[plan] || []).includes(w.no);
+  const haftaBitti = (w) => gunEkle(w.bit, 2) < bugun || !!(w.kod && w.kod.tamam);
+  const yildizDugme = (w) => `<button type="button" class="hk-yildiz" data-yildiz="${w.no}" aria-pressed="${yildizli(w)}" aria-label="${w.no}. haftayı yıldızla" title="Yıldızla">${ikon("yildiz", 20)}</button>`;
+
   function planSayfa() {
-    const P = PD.planlar[plan], simdi = simdikiHafta();
-    let html = `<div class="ust-baslik"><div><h1>${esc(P.ad)} Yıllık Planı</h1><p>2026-2027 · ${P.haftalar.length} hafta · ${TK.isGunu} iş günü · Haftaya tıklayın: kazanım, etkinlik, günlük plan, sunum ve çalışma kâğıtları açılır.</p></div>
-      <div class="dugmeler"><a class="dugme ana" href="#hafta/${simdi.no}">Bu haftaya git →</a><button class="dugme" id="yillikBas">Yıllık planı yazdır</button></div></div>`;
-    let ay = "";
-    P.haftalar.forEach((w, i) => {
-      const ayAd = AYLAR[w.bas.getMonth()];
-      if (ayAd !== ay) { if (ay) html += "</div></section>"; ay = ayAd; html += `<section class="ay-blok"><h2>${ayAd} ${w.bas.getFullYear()}</h2><div class="haftalar">`; }
-      const gunler = haftaninGunleri(w), ig = isGunuSay(w);
-      const cls = w === simdi ? "simdi" : w.bit < bugun || (w.kod && (w.kod.tamam || w.kod.yok)) ? "gecti" : "";
-      html += `<a class="hafta-kart ${cls}" href="#hafta/${w.no}">
-        ${w === simdi ? '<span class="simdi-etiket">BU HAFTA</span>' : ""}
-        <div class="hk-ust"><span class="hk-no">${w.no}. HAFTA</span><span>${kisaTarih(w.bas, w.bit)} · ${w.saat} ders saati</span></div>
-        <div class="hk-ad">${esc(w.etkinlik.replace(/\s*\(2 saat\)/g, ""))}</div>
-        <div class="hk-tema">${w.temaNo}. Tema: ${esc(w.tema)}</div>
-        <div class="hk-rozetler">${ig < 5 ? `<span class="rozet tatil">${ig} iş günü</span>` : ""}${gunler.slice(0, 4).map((g) => `<span class="rozet ${g.tur}">${esc(g.ad.split("(")[0].slice(0, 30))}</span>`).join("")}</div></a>`;
-      const ara = P.aralar.find((a) => a.after === w.no);
-      if (ara) html += `<div class="ara-serit">☀ ${esc(ara.text)}</div>`;
-    });
-    html += "</div></section>";
-    $("#sahne").innerHTML = html;
+    const P = PD.planlar[plan], simdi = simdikiHafta(), n = (yildizlar[plan] || []).length;
+    if (!n) yalnizYildiz = false;
+    const hs = P.haftalar.filter((w) => !yalnizYildiz || yildizli(w));
+    const kutu = (ik, sayi, ad, renk) => `<div class="olcu" style="color:${renk}">${ikon(ik, 34)}<span><b>${sayi}</b><small>${ad}</small></span></div>`;
+    $("#sahne").innerHTML = `<div class="plan-ust">
+        <div class="hosgeldin"><img src="img/arayuz/robot.png" alt="" width="145" height="95"><div><b>Yıllık Planınıza Hoş Geldiniz!</b><p>Haftaları görüntüleyin, içeriklere hızlıca ulaşın ve planınızı kolayca yönetin.</p></div></div>
+        <div class="olculer">${kutu("ay", P.haftalar.length, "Hafta", "#1D4E9E")}${kutu("hedef", gunYaz(TK.isGunu), "İş Günü", "#9A1FB0")}${kutu("katman", new Set(P.haftalar.filter((w) => w.temaNo).map((w) => w.temaNo)).size, "Tema", "#1F49E0")}${kutu("tamam", P.haftalar.filter(haftaBitti).length, "Tamamlanan", "#16A02E")}</div>
+        <div class="dugmeler"><a class="dugme ana" href="#hafta/${simdi.no}">${ikon("hedef", 23)}Bu Haftaya Git</a><button class="dugme" id="yillikBas">${ikon("yazdir", 23)}Yıllık Planı Yazdır / PDF</button></div></div>
+      <div class="plan-cubuk"><nav class="plan-sekme" aria-label="Sayfalar">${["plan", "bu-hafta", "gunler", "projeler", "canva", "araclar", "nasil"].map((y) => ARAYUZ.MENU.find((m) => m && m[0] === y)).map(([y, ad, ik]) => `<a href="#${y}" ${y === "plan" ? 'class="aktif" aria-current="page"' : ""}>${ikon(ik, 20)}${esc(ad)}</a>`).join("")}</nav>
+        <div class="gorunum" role="group" aria-label="Görünüm">${n ? `<button type="button" id="yildizSuz" aria-pressed="${yalnizYildiz}">${ikon("yildiz", 18)}Yıldızlı (${n})</button>` : ""}${GORUNUM.map(([k, ad, ik]) => `<button type="button" data-gorunum="${k}" aria-pressed="${k === gorunum}">${ikon(ik, 18)}${ad}</button>`).join("")}</div></div>
+      <div id="bugun" class="bugun-serit"></div>
+      ${gorunum === "cizelge" ? planCizelge(P, hs, simdi) : gorunum === "liste" ? planListe(P, hs, simdi) : planKartlar(P, hs, simdi)}`;
+    seritCiz();
     $("#yillikBas").onclick = () => bas(yillikPlanSayfalari());
+    $("#sahne").querySelectorAll("[data-gorunum]").forEach((b) => b.onclick = () => { gorunum = b.dataset.gorunum; localStorage.setItem("masa.gorunum", gorunum); planSayfa(); });
+    if ($("#yildizSuz")) $("#yildizSuz").onclick = () => { yalnizYildiz = !yalnizYildiz; planSayfa(); };
+    $("#sahne").querySelectorAll("[data-yildiz]").forEach((b) => b.onclick = () => {
+      const no = +b.dataset.yildiz, L = yildizlar[plan] || [];
+      yildizlar[plan] = L.includes(no) ? L.filter((x) => x !== no) : [...L, no];
+      localStorage.setItem("masa.yildiz", JSON.stringify(yildizlar)); planSayfa();
+      const y = $(`[data-yildiz="${no}"]`); if (y) y.focus({ preventScroll: true });
+    });
+  }
+
+  function araSerit(P, w) {
+    const ara = P.aralar.find((a) => a.after === w.no); if (!ara) return "";
+    const [ad, ...kalan] = ara.text.split(":");
+    return `<div class="ara-serit"><span class="as-yildiz">★</span><span><b>${esc(ad)}:</b>${esc(kalan.join(":"))}</span>${ikon("ay")}</div>`;
+  }
+
+  function planKartlar(P, hs, simdi) {
+    const aylar = [];
+    hs.forEach((w) => { const ad = `${AYLAR[w.bas.getMonth()]} ${w.bas.getFullYear()}`, son = aylar[aylar.length - 1]; if (son && son.ad === ad) son.L.push(w); else aylar.push({ ad, ay: w.bas.getMonth(), L: [w] }); });
+    return aylar.map(({ ad, ay, L }) => `<section class="ay-blok ay-${ay}"><h2>${ikon("ay", 26)}<span>${ad}</span><small>${L.length} Hafta • ${L[0].no}${L.length > 1 ? `–${L[L.length - 1].no}` : ""}. Hafta${L.length > 1 ? "lar" : ""}</small></h2>
+      <div class="haftalar">${L.map((w) => {
+        const gunler = haftaninGunleri(w), ig = isGunuSay(w), su = w === simdi, bitti = !su && haftaBitti(w), yok = w.kod && w.kod.yok;
+        return `<article class="hafta-kart ${su ? "simdi" : bitti ? "gecti" : ""}">${su ? '<span class="simdi-etiket">BU HAFTA</span>' : ""}
+          <span class="hk-resim">${resim(ARAYUZ.konuResmi(w.etkinlik))}</span>
+          <div class="hk-govde"><div class="hk-ust"><b>${w.no}. Hafta</b> · ${kisaTarih(w.bas, w.bit)}${yok ? "" : ` · ${w.saat} saat`}</div>
+            <a class="hk-ad" href="#hafta/${w.no}">${esc(haftaAdi(w))}</a>
+            <div class="hk-rozetler">${yok ? "" : `<span class="hk-tema">${esc(temaAdi(w))}</span>`}${su ? `<span class="hk-devam">${ikon("onay", 16)}Devam Ediyor • ${gunYaz(ig)} İş Günü</span>` : ig < 5 ? `<span class="rozet tatil">${gunYaz(ig)} iş günü</span>` : ""}${gunler.slice(0, 2).map((g) => `<span class="rozet ${g.tur}">${esc(g.ad.split("(")[0].trim().replace(/^(.{27}).{3,}$/, "$1…"))}</span>`).join("")}${gunler.length > 2 ? `<a class="rozet" href="#hafta/${w.no}/gunler" title="${esc(gunler.slice(2).map((g) => g.ad).join(", "))}">+${gunler.length - 2} gün</a>` : ""}</div></div>
+          <div class="hk-sag">${bitti ? `<span class="hk-bitti" title="Tamamlandı"><svg aria-label="Tamamlandı" role="img" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg></span>` : ""}${yildizDugme(w)}</div>
+          ${yok ? "" : `<div class="hk-alt"><a href="#hafta/${w.no}/etkinlik">${ikon("onay", 16)}Etkinlik</a><a href="#hafta/${w.no}/sunum">${ikon("ekran", 16)}Sunum</a><a href="#hafta/${w.no}/kagit">${ikon("belge", 16)}Çalışma Kâğıdı</a></div>`}</article>${yalnizYildiz ? "" : araSerit(P, w)}`; }).join("")}</div></section>`).join("");
+  }
+
+  function planListe(P, hs, simdi) {
+    return `<div class="kart plan-tablo"><table><thead><tr><th>Hafta</th><th>Tarih</th><th>Etkinlik</th><th>Tema</th><th>İş günü</th><th><span class="gizli">Yıldız</span></th></tr></thead><tbody>${hs.map((w) => `<tr class="${w === simdi ? "simdi" : haftaBitti(w) ? "gecti" : ""}"><td><b>${w.no}</b></td><td>${kisaTarih(w.bas, w.bit)}</td><td><a href="#hafta/${w.no}">${resim(ARAYUZ.konuResmi(w.etkinlik), 28)}<span>${esc(haftaAdi(w))}</span></a>${w === simdi ? ' <span class="rozet">BU HAFTA</span>' : ""}</td><td>${w.temaNo ? esc(temaAdi(w)) : "—"}</td><td>${gunYaz(isGunuSay(w))}</td><td>${yildizDugme(w)}</td></tr>${yalnizYildiz || !P.aralar.some((a) => a.after === w.no) ? "" : `<tr class="ara"><td colspan="6">${araSerit(P, w)}</td></tr>`}`).join("")}</tbody></table></div>`;
+  }
+
+  // Satırlar tema, sütunlar hafta: her kutu o haftayı açar.
+  function planCizelge(P, hs, simdi) {
+    const temalar = [...new Set(hs.map((w) => w.temaNo))].filter(Boolean).map((t) => hs.find((w) => w.temaNo === t));
+    const aylar = []; hs.forEach((w) => { const a = AYLAR[w.bas.getMonth()], s = aylar[aylar.length - 1]; if (s && s.a === a) s.n++; else aylar.push({ a, ay: w.bas.getMonth(), n: 1 }); });
+    return `<div class="kart plan-cizelge"><table><thead><tr><th>Tema</th>${aylar.map((x) => `<th colspan="${x.n}" class="ay-${x.ay}">${x.a}</th>`).join("")}</tr></thead><tbody>${temalar.map((t, i) => `<tr style="--t:${["#1D4E9E", "#0B8A68", "#9A1FB0", "#D9620B", "#1F49E0", "#B3261E"][i % 6]}"><th>${esc(temaAdi(t))}</th>${hs.map((w) => w.temaNo === t.temaNo ? `<td class="${w === simdi ? "simdi" : haftaBitti(w) ? "gecti" : ""}"><a href="#hafta/${w.no}" title="${esc(`${w.no}. Hafta: ${haftaAdi(w)} · ${kisaTarih(w.bas, w.bit)}`)}">${w.no}</a></td>` : `<td class="${w === simdi ? "simdi-sutun" : ""}"></td>`).join("")}</tr>`).join("")}</tbody></table>
+      <p class="not">Kutulardaki sayı hafta numarasıdır; soluk kutular tamamlandı, çerçeveli kutu bu haftadır. ${P.aralar.map((a) => esc(a.text.split(" - ")[0])).join(" · ")}</p></div>`;
   }
 
   // ---------- hafta sayfası ----------
@@ -844,9 +963,9 @@
     const hs = haftalar(), w = hs.find((x) => x.no === no) || simdikiHafta();
     const P = parcalar(w), gunler = haftaninGunleri(w);
     const once = hs.find((x) => x.no === w.no - 1), sonra = hs.find((x) => x.no === w.no + 1);
-    let html = `<div class="hafta-bas"><div>
-        <div class="ust-satir"><b style="color:var(--vurgu)">${w.no}. HAFTA</b><span>${tarihYaz(w.bas)} – ${tarihYaz(w.bit)}</span><span>${w.saat} ders saati</span><span>${w.temaNo}. Tema: ${esc(w.temaHam.replace(w.icerik, "").replace(/^\d+\. Tema: /, ""))}</span></div>
-        <h1>${esc(w.etkinlik.replace(/\s*\(2 saat\)/g, ""))}</h1>
+    let html = `<div class="hafta-bas hero"><span class="hero-resim">${resim(ARAYUZ.konuResmi(w.etkinlik), 76)}</span><div class="hero-yazi">
+        <h1>${w.no}. Hafta: ${esc(haftaAdi(w))}</h1>
+        <div class="ust-satir"><span>${tarihYaz(w.bas)} – ${tarihYaz(w.bit)}</span><span>${w.saat} ders saati</span><span>${esc(ARAYUZ.baslikYap(w.temaHam.replace(w.icerik, "")))}</span></div>
         <div class="gun-satir">${haftaGunleri(w).map((g) => `<span class="gun-kutu ${g.kapali ? "kapali" : g.yarim ? "yarim" : ""}" title="${esc(g.t ? g.t.ad : "Ders günü")}">${g.ad} ${g.d.getDate()}</span>`).join("")}</div>
       </div>
       <div class="gezgin">${once ? `<a class="dugme" href="#hafta/${once.no}/${sekme}">‹ ${once.no}. hafta</a>` : ""}${sonra ? `<a class="dugme" href="#hafta/${sonra.no}/${sekme}">${sonra.no}. hafta ›</a>` : ""}</div></div>
@@ -872,25 +991,25 @@
       return `<div class="kazanim">${m[1] ? `<code>${m[1]}</code>` : ""}<span>${esc(m[2])}</span><button class="kopya" data-kopya="${esc(k)}">Kopyala</button></div>`; }).join("");
     let sol = "";
     P.forEach((p) => {
-      sol += `<div class="parca-baslik"><h2 style="margin:0">${esc(p.ad)}</h2>${p.saat ? `<span class="rozet">${p.saat} ders saati</span>` : ""}</div>`;
-      if (p.soru) sol += `<div class="kart" style="margin-bottom:12px"><div class="not">BÜYÜK SORU</div><p class="buyuk-soru">${esc(p.soru)}</p></div>`;
+      sol += `<div class="parca-baslik"><h2 style="margin:0">${esc(ARAYUZ.baslikYap(p.ad))}</h2>${p.saat ? `<span class="rozet">${p.saat} ders saati</span>` : ""}</div>`;
+      if (p.soru) sol += `<div class="kart soru-kart"><h3>${resim("soru", 28)}Büyük soru</h3><p class="buyuk-soru">${esc(p.soru)}</p></div>`;
       sol += `<div class="kart">`;
-      if (p.giris) sol += `<p><b>Etkinliğe giriş:</b> ${esc(p.giris)}</p>`;
-      if (p.dersler.length) sol += `<ol class="akis">${p.dersler.map((d) => `<li><b>${esc(d.baslik)}</b>${esc(d.metin)}</li>`).join("")}</ol>`;
+      if (p.giris) sol += `<h3>${resim("roket", 28)}Etkinliğe giriş</h3><p>${esc(p.giris)}</p>`;
+      if (p.dersler.length) sol += `<h3 class="ara-baslik">${resim("form", 28)}Etkinlik adımları</h3><ol class="akis">${p.dersler.map((d) => `<li><b>${esc(d.baslik)}</b>${esc(d.metin)}</li>`).join("")}</ol>`;
       if (p.olcme) sol += `<p><b>Ölçme ve değerlendirme:</b> ${esc(p.olcme)}</p>`;
       if (p.zengin) sol += `<p><b>Zenginleştirme:</b> ${esc(p.zengin)}</p>`;
       if (p.destek) sol += `<p><b>Destekleme:</b> ${esc(p.destek)}</p>`;
       if (p.kod && window.DEVRE && DEVRE.var(p.kod.no)) sol += devreKarti(p.kod);
       sol += `<div class="kaynak-not">Kaynak: ${esc(p.kaynak)}${p.sayfalar ? ` · PDF s. ${p.sayfalar[0]}-${p.sayfalar[1]}` : ""}${p.pdf ? ` · <a href="${p.pdf}" target="_blank">Etkinliği PDF olarak aç</a>` : ""}</div></div>`;
     });
-    const sag = `<div class="kart" style="margin-bottom:16px"><h3>Öğrenme çıktıları</h3>${kaz}
+    const sag = `<div class="kart" style="margin-bottom:16px"><h3>${resim("deney", 28)}Öğrenme çıktıları</h3>${kaz}
         <div class="dugmeler" style="margin-top:10px"><button class="dugme kucuk" data-kopya="${esc(w.kazanimlar.join("\n"))}">Hepsini kopyala</button></div></div>
-      <div class="kart"><table class="bilgi-tablo">
+      ${w.materyal ? `<div class="kart" style="margin-bottom:16px"><h3>${resim("kutu", 28)}Materyaller</h3><ul class="malzeme">${w.materyal.split(/[,;]\s*(?![^(]*\))/).map((m) => m.trim()).filter(Boolean).map((m) => `<li>${esc(m)}</li>`).join("")}</ul></div>` : ""}
+      <div class="kart"><h3>${resim("kitap", 28)}Plan bilgileri</h3><table class="bilgi-tablo">
         <tr><th>Tema içeriği</th><td>${esc(w.icerik)}</td></tr>
         <tr><th>Yöntem ve teknikler</th><td>${esc(w.yontem)}</td></tr>
         <tr><th>Ölçme-değerlendirme</th><td>${esc(w.olcme)}</td></tr>
         <tr><th>Disiplinler arası</th><td>${esc(w.disiplin)}</td></tr>
-        <tr><th>Materyaller</th><td>${esc(w.materyal)}</td></tr>
         <tr><th>Belirli gün ve haftalar</th><td>${esc(w.gunler || "—")}</td></tr>
         ${canvaAyi(w.bas) ? `<tr><th>Bu ayın Canva etkinliği</th><td><a href="#canva/${window.CANVA.etkinlikler.indexOf(canvaAyi(w.bas))}">${esc(canvaAyi(w.bas).ad)}</a></td></tr>` : ""}</table>
         <div class="dugmeler" style="margin-top:14px"><a class="dugme ana" href="#hafta/${w.no}/sunum">▶ Video sunum</a><a class="dugme" href="#hafta/${w.no}/gunluk">Günlük plan</a><a class="dugme" href="#hafta/${w.no}/kagit">Çalışma kâğıtları</a></div></div>`;
@@ -1335,7 +1454,7 @@
   function canvaSayfa(sec) {
     const C = window.CANVA, simdi = canvaAyi(bugun);
     const liste = AY_SIRA.map((a) => C.etkinlikler.findIndex((c) => c.ay === a)).filter((i) => i >= 0);
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>Canva Atölyesi</h1><p>Her ay farklı bir dijital üretim becerisi: tasarım, kayan yazı, animasyon, video, GIF, sesli kitap, kare kare animasyon, QR kodlu tanıtım ve portfolyo sitesi. Her etkinlik tahtada adım adım anlatılır; çalışma kâğıdı planlama sayfası ve işaretli adım listesinden oluşur.</p></div></div>
+    $("#sahne").innerHTML = `${hero("palet", "Canva Atölyesi", "Her ay farklı bir dijital üretim becerisi: tasarım, kayan yazı, animasyon, video, GIF, sesli kitap, kare kare animasyon, QR kodlu tanıtım ve portfolyo sitesi. Her etkinlik tahtada adım adım anlatılır; çalışma kâğıdı planlama sayfası ve işaretli adım listesinden oluşur.", "", "kod")}
       <div class="iki-sutun"><div>${liste.map((ix) => { const c = C.etkinlikler[ix];
         return `<div class="kart gun-kart dunya ${c === simdi ? "canva-simdi" : ""}" id="cv${ix}" style="margin-bottom:14px">
           <div class="gun-tarih"><span class="rozet dunya">${AYLAR[c.ay]}</span><b>${esc(c.beceri)}</b><span>· ${esc(c.gun)}</span>${c === simdi ? '<span class="rozet tatil">BU AY</span>' : ""}<span>· ${c.sure}</span></div>
@@ -1617,17 +1736,18 @@
       "Akıl Oyunları · Haftalık": KH.AKIL.map((H, i) => ({ ad: `${i + 1}. hafta: ${KL.programlar.AKIL.haftalar[i].ad}`, yonerge: "Bu haftanın dokunmatik etkinlikleri. Öğrenci tahtaya gelir, dokunarak çözer, Doğru mu? ile kontrol eder.", sorular: H.dokun })),
       "Satranç · Haftalık": KH.SAT.map((H, i) => ({ ad: `${i + 1}. hafta: ${KL.programlar.SAT.haftalar[i].ad}`, yonerge: "Bu haftanın dokunmatik etkinlikleri. Öğrenci tahtaya gelir, dokunarak çözer, Doğru mu? ile kontrol eder.", sorular: H.dokun })) }; };
   const dkDurum = JSON.parse(localStorage.getItem("masa.dokun") || "{}");
+  const DK_RESIM = { Pentago: "pentago", "Küre": "sekizgen", "Satranç": "at", "Satranç 50 Soru": "tac", "Akıl Oyunları · Haftalık": "zar", "Satranç · Haftalık": "takvim" };
   function dokunSayfa(oyun, no) {
     const O = DKO();
     if (oyun && O[oyun] && no !== undefined && no !== "" && O[oyun][+no]) return dokunEtkinlik(oyun, +no);
     if (oyun && O[oyun]) {
-      $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>${esc(oyun)}</h1><p>Bir etkinliğe dokun.</p></div><div class="dugmeler"><a class="dugme" href="#dokun">‹ Oyunlar</a></div></div>
+      $("#sahne").innerHTML = `${hero(DK_RESIM[oyun] || "dokun", esc(oyun), "Bir etkinliğe dokun.", `<a class="dugme" href="#dokun">‹ Oyunlar</a>`)}
         <div class="dk-izgara">${O[oyun].map((e, i) => { const d = dkDurum[oyun + i]; return `<a class="dk-kart${d ? " bitti" : ""}" href="#dokun/${encodeURIComponent(oyun)}/${i}"><b>${i + 1}</b><span>${esc(e.ad)}</span><small>${d ? `✓ ${d}` : dkDurum[oyun + i + "#"] ? `${dkDurum[oyun + i + "#"] + 1}. soruda kaldı` : `${dkSorular(e).length} soru`}</small></a>`; }).join("")}</div>`;
       return;
     }
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>Dokunarak Etkinlik</h1><p>Kâğıt yok, internet yok: öğrenci tahtaya gelir, dokunarak çözer, Doğru mu? ile kontrol eder.</p></div></div>
-      <div class="dk-izgara buyuk">${Object.keys(O).map((o) => `<a class="dk-kart" href="#dokun/${encodeURIComponent(o)}"><b>${{ Pentago: "◉", "Küre": "●", "Satranç": "♞", "Satranç 50 Soru": "♛", "Akıl Oyunları · Haftalık": "☝", "Satranç · Haftalık": "♟" }[o]}</b><span>${esc(o)}</span><small>${o === "Satranç 50 Soru" ? "Taş adları ve dizilişi düzelt" : `${O[o].length} etkinlik`}</small></a>`).join("")}
-      <a class="dk-kart" href="#dokun-serbest"><b>♜</b><span>Serbest satranç tahtası</span><small>Taşları elle oynat</small></a></div>`;
+    $("#sahne").innerHTML = `${hero("dokun", "Dokunarak Etkinlik", "Kâğıt yok, internet yok: öğrenci tahtaya gelir, dokunarak çözer, Doğru mu? ile kontrol eder.", "", "oruntu")}
+      <div class="dk-izgara buyuk">${Object.keys(O).map((o) => `<a class="dk-kart" href="#dokun/${encodeURIComponent(o)}"><b>${resim(DK_RESIM[o] || "dokun", 64)}</b><span>${esc(o)}</span><small>${o === "Satranç 50 Soru" ? "Taş adları ve dizilişi düzelt" : `${O[o].length} etkinlik`}</small></a>`).join("")}
+      <a class="dk-kart" href="#dokun-serbest"><b>${resim("satranc", 64)}</b><span>Serbest satranç tahtası</span><small>Taşları elle oynat</small></a></div>`;
   }
   function dkSorular(E) { // doğru-yanlış tablosu da dokunmatik soruya dönüşür
     const dil = (m) => m.replace("Halka çiz.", "Karelere dokun.").replace(" Çarpı koy.", " Taşlara dokun.").replace(" Beşliyi çiz.", "").replace(" Çizerek bul.", "").replace("Bilyeleri sağdaki boş tablaya çiz.", "Sağdaki tabloda çukura dokun: bir dokunuş siyah, iki beyaz, üç boş.").replace("karesine yıldız çiz.", "karesine dokun.").replace("Yıldız çiz.", "Köşeye dokun.").replace("Halka çiz, adını yaz.", "Karelere dokun.").replace("adını yaz", "").replace("Boş kareyi bul, eksik taşı yaz.", "Boş karelere dokun.");
@@ -1768,8 +1888,8 @@
   function kulupSayfa(p, sec) {
     p = KL.programlar[p] ? p : "AKIL";
     const P = KL.programlar[p], simdi = kulupSimdi();
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>Çocuk Kulübü · ${esc(P.ad)}</h1><p>${esc(KL.okul)} · Her Cumartesi ${esc(P.blok)}: ${P.saatler.map(([s, d]) => `${s} ${d}`).join(" · ")} · Öğretmen: ${esc(P.ogretmen)}</p></div>
-      <div class="sekmeler" role="tablist">${Object.entries(KL.programlar).map(([k, v]) => `<a role="tab" class="dugme kucuk${k === p ? " ana" : ""}" href="#kulup/${k}">${esc(v.ad)}</a>`).join(" ")}</div>
+    $("#sahne").innerHTML = `${hero("grup", `Çocuk Kulübü · ${esc(P.ad)}`, `${esc(KL.okul)} · Her Cumartesi ${esc(P.blok)}: ${P.saatler.map(([s, d]) => `${s} ${d}`).join(" · ")} · Öğretmen: ${esc(P.ogretmen)}`, "", p === "SAT" ? "at" : "zar")}
+      <div class="kl-ust"><div class="sekmeler" role="tablist">${Object.entries(KL.programlar).map(([k, v]) => `<a role="tab" class="dugme kucuk${k === p ? " ana" : ""}" href="#kulup/${k}">${esc(v.ad)}</a>`).join(" ")}</div>
       <div class="dugmeler kl-baski" role="group" aria-label="Baskı rengi"><b>Baskı:</b><button class="dugme kucuk" data-kl-renk="renkli">Renkli</button><button class="dugme kucuk" data-kl-renk="sb">Siyah-beyaz</button>${haftaCevapVar(p, simdi) ? `<button class="dugme kucuk ce-dugme" data-kl-ce="${simdi}">📺 Yapılan etkinliklerin cevap anahtarı · büyük ekran</button>` : ""}</div></div>
       <div class="iki-sutun"><div>${P.haftalar.map((w, i) => { const t = kulupTarih(i);
         return `<div class="kart gun-kart ${i === simdi ? "canva-simdi" : ""} ${w.bekliyor ? "gecmis" : ""}" id="kl${i}" style="margin-bottom:14px">
@@ -1788,8 +1908,8 @@
           ${KH[p] && KH[p][i] ? `<div class="kl-paket"><b>Haftalık paket:</b> 10 etkinlik kâğıdı (${KH[p][i].kagitlar.map((k) => esc(k.oyun)).filter((x, j, a) => a.indexOf(x) === j).join(", ")}) · ${KH[p][i].dokun.length} dokunmatik soru
             <div class="dugmeler"><button class="dugme kucuk ana" data-hk="${i}">📄 10 kâğıdı yazdır</button><button class="dugme kucuk" data-hk="${i}" data-cv="1">Cevap anahtarı</button><a class="dugme kucuk ana" href="#dokun/${encodeURIComponent(haftaGrup(p))}/${i}">☝ Dokunmatik etkinlik (${KH[p][i].dokun.length})</a></div>
             <details><summary class="not" style="cursor:pointer">Kâğıtlar tek tek</summary><ol class="kl-etk">${KH[p][i].kagitlar.map((k, j) => `<li><span>${esc(k.oyun)}: ${esc(k.ad)}</span><button class="dugme kucuk" data-hk="${i}" data-j="${j}">Yazdır</button> <button class="dugme kucuk" data-hk="${i}" data-j="${j}" data-cv="1">Cevap</button></li>`).join("")}</ol></details></div>` : ""}</div>`; }).join("")}</div>
-      <div><div class="kart odr-yan"><h3>Ders saatleri</h3><table class="bilgi-tablo">${P.saatler.map(([s, d]) => `<tr><th>${s}</th><td>${d}</td></tr>`).join("")}</table>
-        ${p === "SAT" ? "" : `<h3 style="margin-top:16px">TAZOF resmî turnuva kuralları</h3><p class="not">Kaynak: tazof.org.tr turnuva kuralları ve TAZOF'un YouTube kanalı (@Tumakiloyunlari). Videolar site içinde oynar.</p>
+      <div><div class="kart odr-yan"><h3>${resim("saat", 28)}Ders saatleri</h3><table class="bilgi-tablo">${P.saatler.map(([s, d]) => `<tr><th>${s}</th><td>${d}</td></tr>`).join("")}</table>
+        ${p === "SAT" ? "" : `<h3 style="margin-top:16px">${resim("kupa", 28)}TAZOF resmî turnuva kuralları</h3><p class="not">Kaynak: tazof.org.tr turnuva kuralları ve TAZOF'un YouTube kanalı (@Tumakiloyunlari). Videolar site içinde oynar.</p>
         ${Object.entries(TZ).map(([o, k]) => `<details class="tz-oyun"><summary style="cursor:pointer"><b>${esc(o)}</b> <small class="not">revizyon ${esc(k.revizyon)} · ${k.maddeler.length} madde${k.video ? " · video" : ""}</small></summary>
           ${k.video ? videoKart({ id: k.video, ad: `${o} oyunu turnuva kuralları`, kanal: "Tüm Akıl Oyunları (TAZOF)" }) : ""}
           <ol class="tz-madde">${k.maddeler.map(([n, m]) => `<li value="${n}">${esc(m)}</li>`).join("")}</ol>
@@ -1870,7 +1990,7 @@
       <p class="not">Öğrencinin işaretleyerek ilerlediği tek sayfalık kart: büyük soru, adımlar, malzemeler, takıldığında ne yapacağı ve çıkış bileti.</p>
       <div class="dugmeler" style="margin-bottom:12px"><button class="dugme ana" id="yonergeBas">Yönerge kartını yazdır</button></div><div class="ekran-onizleme">${yonergeKarti(w, P)}</div>`;
     P.forEach((p, pi) => {
-      html += `<div class="parca-baslik"><h2 style="margin:0">${esc(p.ad)}</h2><span class="rozet">${esc(p.kaynak)}</span></div>`;
+      html += `<div class="parca-baslik"><h2 style="margin:0">${esc(ARAYUZ.baslikYap(p.ad))}</h2><span class="rozet">${esc(p.kaynak)}</span></div>`;
       if (p.ozgun) {
         html += `<div class="dugmeler" style="margin-bottom:12px"><button class="dugme ana" data-bas-hepsi="${pi}">Tüm kâğıtları yazdır (yönerge kartı + ${p.ekler.length} sayfa)</button></div><div class="ekran-onizleme">${p.ekler.map((e, i) => kagitHTML(e, w, `Ek ${i + 1}`)).join("")}</div>`;
       } else if (p.pdf) {
@@ -1957,8 +2077,7 @@
   }
   function formlarSayfa() {
     const eksik = ["D1", "D3"].filter((k) => !pfListe(k).length);
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>Proje Formları</h1><p>TEKNOFEST ve eTwinning projelerimiz, indirilen “proje formu” düzeninde. Word olarak indirin, düzenleyin, yazdırın.</p></div>
-      <div class="dugmeler"><button class="dugme ana" id="pfTum">⬇ Tümünü Word olarak indir (${PF.projeler.length})</button><button class="dugme" id="pfBas">🖨 Tümünü yazdır</button></div></div>
+    $("#sahne").innerHTML = `${hero("form", "Proje Formları", "TEKNOFEST ve eTwinning projelerimiz, indirilen “proje formu” düzeninde. Word olarak indirin, düzenleyin, yazdırın.", `<button class="dugme ana" id="pfTum">⬇ Tümünü Word olarak indir (${PF.projeler.length})</button><button class="dugme" id="pfBas">${ikon("yazdir", 20)}Tümünü yazdır</button>`)}
       ${eksik.length ? `<div class="uyari"><b>Öğrenci adları bu cihazda yok:</b> ${eksik.map((k) => PF_GRUP[k]).join(" ve ")}. Adları <a href="#" id="pfAyar">Ayarlar</a>'da grup öğrencileri kısmına virgülle yazın. Adlar yalnızca bu cihazda saklanır, internete yüklenmez.</div>` : `<p class="not">Öğrenci adları bu cihazın Ayarlar'ından alındı; internete yüklenmez.</p>`}
       <div class="pf-grid">${PF.projeler.map((P, i) => `<div class="kart pf-kart"><div class="gun-tarih"><span class="rozet ${P.tur === "TEKNOFEST" ? "milli" : "ab"}">${esc(P.tur)}</span><b>${esc(PF_GRUP[P.grup])}</b></div>
         <h2>${esc(P.ad)}</h2>${pfTablo(P)}<div class="dugmeler"><button class="dugme kucuk ana" data-pf-w="${i}">⬇ Word olarak indir</button><button class="dugme kucuk" data-pf-b="${i}">🖨 Yazdır / PDF</button></div></div>`).join("")}</div>`;
@@ -2080,9 +2199,9 @@
     const prog = no && no.startsWith("SAT") ? "SAT" : "AKIL", i = no ? Math.max(0, +(no.replace(/\D/g, "") || 1) - 1) : kulupSimdi();
     const html = tur === "pentago" ? panoPentago() : tur === "kure" ? panoKure() : tur === "kodlama" ? panoKodlama() : tur === "etwinning" ? panoEtwinning() : panoHafta(prog, Math.min(i, KL.programlar[prog].haftalar.length - 1));
     const haftaSec = tur === "hafta" ? `<select id="pnHafta" style="width:auto">${["AKIL", "SAT"].flatMap((p) => KL.programlar[p].haftalar.map((w, j) => `<option value="${p}${j + 1}" ${p === prog && j === i ? "selected" : ""}>${esc(KL.programlar[p].ad)} · ${j + 1}. hafta: ${esc(w.ad)}</option>`)).join("")}</select>` : "";
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>Pano</h1><p>Okul ve sınıf panoları için hazır afişler. A4 yazdırın ya da yazdırırken kâğıt boyutunu A3 seçip büyük basın.</p></div>
-      <div class="dugmeler">${PANO_TUR.map(([k, a, ik]) => `<a class="dugme kucuk${k === tur ? " ana" : ""}" href="#pano/${k}">${ik} ${esc(a)}</a>`).join("")}</div></div>
-      <div class="dugmeler" style="margin-bottom:14px">${haftaSec}<button class="dugme ana" id="pnBas">🖨 Panoyu yazdır</button></div><div class="ekran-onizleme pn-onizleme">${html}</div>`;
+    $("#sahne").innerHTML = `${hero("pano", "Pano", "Okul ve sınıf panoları için hazır afişler. A4 yazdırın ya da yazdırırken kâğıt boyutunu A3 seçip büyük basın.")}
+      <div class="dugmeler pano-sec">${PANO_TUR.map(([k, a, ik]) => `<a class="dugme kucuk${k === tur ? " ana" : ""}" href="#pano/${k}">${ik} ${esc(a)}</a>`).join("")}</div>
+      <div class="dugmeler" style="margin-bottom:14px">${haftaSec}<button class="dugme ana" id="pnBas">${ikon("yazdir", 20)}Panoyu yazdır</button></div><div class="ekran-onizleme pn-onizleme">${html}</div>`;
     $("#pnBas").onclick = () => bas(html);
     if ($("#pnHafta")) $("#pnHafta").onchange = (e) => { location.hash = `pano/hafta/${e.target.value}`; };
   }
@@ -2092,7 +2211,7 @@
     const bas = iso(g.bas), bit = iso(g.bit), gecti = bit < bugun;
     const hafta = haftalar().find((w) => bas <= gunEkle(w.bit, 2) && bit >= w.bas);
     const etiket = { milli: "MEB belirli gün", ab: "Avrupa Birliği", dunya: "Uluslararası" }[g.tur];
-    return `<div class="kart gun-kart ${g.tur} ${gecti ? "gecmis" : ""}">
+    return `<div class="kart gun-kart ${g.tur} ${gecti ? "gecmis" : ""}" id="gun-${g.id}">
       <div class="gun-tarih"><span class="rozet ${g.tur}">${etiket}</span><b>${kisaTarih(bas, bit)}</b>${g.islenis ? `<span>· İşleniş: ${esc(g.islenis)}</span>` : ""}${hafta ? `<a href="#hafta/${hafta.no}">${hafta.no}. hafta</a>` : ""}${g.teyit === false ? '<span class="rozet tatil" title="Tarih resmî olarak duyurulduğunda kontrol edin">tarih teyit edilecek</span>' : ""}</div>
       <h3>${esc(g.ad)}</h3><p class="not">${esc(g.amac)} · ${esc(g.sure)}</p>
       <ol>${g.akis.map((a) => `<li>${esc(a)}</li>`).join("")}</ol>
@@ -2109,37 +2228,38 @@
     });
   }
 
-  function gunlerSayfa(filtre) {
+  function gunlerSayfa(filtre, odak) { // odak: aramadan ya da zilden gelinen günün kartı
     const F = [["hepsi", "Tümü"], ["yaklasan", "Yaklaşanlar"], ["milli", "MEB belirli gün ve haftalar"], ["ab", "Avrupa Birliği"], ["dunya", "Uluslararası (BM, UNESCO…)"]];
     let liste = [...GN].sort((a, b) => a.bas.localeCompare(b.bas));
     if (filtre === "yaklasan") liste = liste.filter((g) => iso(g.bit) >= bugun).slice(0, 9);
     else if (filtre !== "hepsi") liste = liste.filter((g) => g.tur === filtre);
-    let html = `<div class="ust-baslik"><div><h1>Belirli Gün ve Haftalar · Avrupa ve Dünya Takvimi</h1>
-      <p>MEB belirli gün ve haftaları, AB Kod Haftası, Güvenli İnternet Günü, Avrupa Robotik Haftası, Erasmus Günleri ve BM/UNESCO günleri. Her biri için 20-40 dakikalık etkinlik ve basılabilir çalışma kâğıdı var.</p></div></div>
+    let html = `${hero("ozelgun", "Belirli Gün ve Haftalar · Avrupa ve Dünya Takvimi", "MEB belirli gün ve haftaları, AB Kod Haftası, Güvenli İnternet Günü, Avrupa Robotik Haftası, Erasmus Günleri ve BM/UNESCO günleri. Her biri için 20-40 dakikalık etkinlik ve basılabilir çalışma kâğıdı var.", "", "dunya")}
       <div class="filtre">${F.map(([k, ad]) => `<button aria-pressed="${k === filtre}" data-f="${k}">${ad}</button>`).join("")}</div><div class="gun-grid">`;
     let ay = "";
-    liste.forEach((g) => { const a = AYLAR[iso(g.bas).getMonth()] + " " + iso(g.bas).getFullYear(); if (a !== ay) { ay = a; html += `<div class="ay-ayrac">${a}</div>`; } html += gunKart(g); });
+    liste.forEach((g) => { const a = AYLAR[iso(g.bas).getMonth()] + " " + iso(g.bas).getFullYear(); if (a !== ay) { ay = a; html += `<div class="ay-ayrac ay-${iso(g.bas).getMonth()}">${ikon("ay")}${a}</div>`; } html += gunKart(g); });
     $("#sahne").innerHTML = html + "</div>";
     document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => location.hash = "gunler/" + b.dataset.f);
     gunKartBagla($("#sahne"));
+    const kart = odak && $("#gun-" + odak);
+    if (kart) { kart.classList.add("canva-simdi"); setTimeout(() => kart.scrollIntoView({ block: "start" }), 50); }
   }
 
   // ---------- tahta araçları ----------
   function araclarSayfa() {
-    $("#sahne").innerHTML = `<div class="ust-baslik"><div><h1>Tahta Araçları</h1><p>Akıllı tahtada tam ekran kullanın (⛶). Kura, gruplar ve puan tablosu seçili grubun listesini kullanır.</p></div>
-      <div class="dugmeler grup-sec">${GRUP_PLAN.map((k) => `<button class="dugme ${k === plan ? "ana" : ""}" data-grup="${k}">${esc(grupAdi(k))} · ${ogrenciler(k).length} öğrenci</button>`).join("")}<button class="dugme" id="grupDuzenle">⚙ Listeleri düzenle</button></div></div>
+    $("#sahne").innerHTML = `${hero("tahta", "Tahta Araçları", "Akıllı tahtada tam ekran kullanın: zamanlayıcı, kura, grup oluşturma ve puan tablosu. Kura, gruplar ve puanlar seçili grubun listesini kullanır.", "", "saat")}
+      <div class="dugmeler grup-sec">${GRUP_PLAN.map((k) => `<button class="dugme ${k === plan ? "ana" : ""}" data-grup="${k}">${esc(grupAdi(k))} · ${ogrenciler(k).length} öğrenci</button>`).join("")}<button class="dugme" id="grupDuzenle">${ikon("ayar", 20)}Listeleri düzenle</button></div>
     <div class="araclar">
-      <div class="kart"><h2>Zamanlayıcı</h2><div class="sayac" id="zS">05:00</div><div class="ilerleme"><i id="zI"></i></div>
+      <div class="kart"><h2>${resim("saat", 34)}Zamanlayıcı</h2><div class="sayac" id="zS">05:00</div><div class="ilerleme"><i id="zI"></i></div>
         <div class="dugmeler">${[1, 3, 5, 10, 15, 40].map((d) => `<button class="dugme kucuk" data-dk="${d}">${d} dk</button>`).join("")}</div>
         <div class="dugmeler" style="margin-top:10px"><button class="dugme ana" id="zB">Başlat</button><button class="dugme" id="zR">Sıfırla</button></div></div>
-      <div class="kart"><h2>Düşün · Eşleş · Paylaş</h2><div class="secilen" id="dAsama">Hazır</div><div class="sayac" id="dS" style="font-size:4rem">00:00</div>
+      <div class="kart"><h2>${resim("grup", 34)}Düşün · Eşleş · Paylaş</h2><div class="secilen" id="dAsama">Hazır</div><div class="sayac" id="dS" style="font-size:4rem">00:00</div>
         <p class="not">1 dk tek başına düşün → 2 dk eşinle konuş → 3 dk sınıfla paylaş</p><div class="dugmeler"><button class="dugme ana" id="dB">Başlat</button></div></div>
-      <div class="kart"><h2>Rastgele Öğrenci</h2><div class="secilen" id="kS">—</div>
+      <div class="kart"><h2>${resim("zar", 34)}Rastgele Öğrenci</h2><div class="secilen" id="kS">—</div>
         <div class="dugmeler"><button class="dugme ana" id="kB">Kura çek</button><button class="dugme" id="kR">Listeyi yenile</button><button class="dugme" id="kL">Listeyi düzenle</button></div>
         <p class="not" id="kN"></p></div>
-      <div class="kart"><h2>Grup Oluştur</h2><div class="dugmeler"><label style="display:flex;gap:8px;align-items:center">Grup sayısı <input id="gN" type="number" min="2" max="10" value="4" style="width:80px"></label><button class="dugme ana" id="gB">Grupları oluştur</button></div><div class="gruplar-cikti" id="gC"></div></div>
-      <div class="kart"><h2>Grup Puan Tablosu</h2><div class="puanlar" id="pT"></div><div class="dugmeler" style="margin-top:10px"><button class="dugme" id="pS">Sıfırla</button></div></div>
-      <div class="kart"><h2>Boş Tahta</h2><p class="not">Tam ekran yazı tahtası: beyin fırtınası, kelime bulutu, çizim.</p><button class="dugme ana" id="bT">Boş tahtayı aç</button></div>
+      <div class="kart"><h2>${resim("sohbet", 34)}Grup Oluştur</h2><div class="dugmeler"><label style="display:flex;gap:8px;align-items:center">Grup sayısı <input id="gN" type="number" min="2" max="10" value="4" style="width:80px"></label><button class="dugme ana" id="gB">Grupları oluştur</button></div><div class="gruplar-cikti" id="gC"></div></div>
+      <div class="kart"><h2>${resim("kupa", 34)}Grup Puan Tablosu</h2><div class="puanlar" id="pT"></div><div class="dugmeler" style="margin-top:10px"><button class="dugme" id="pS">Sıfırla</button></div></div>
+      <div class="kart"><h2>${resim("tahta", 34)}Boş Tahta</h2><p class="not">Tam ekran yazı tahtası: beyin fırtınası, kelime bulutu, çizim.</p><button class="dugme ana" id="bT">Boş tahtayı aç</button></div>
     </div>`;
     document.querySelectorAll("[data-grup]").forEach((b) => b.onclick = () => planSec(b.dataset.grup));
     $("#grupDuzenle").onclick = ayarAc;
@@ -2193,18 +2313,24 @@
 
   // ---------- nasıl kullanılır ----------
   function nasilSayfa() {
-    $("#sahne").innerHTML = `<div class="nasil"><h1>Nasıl Kullanılır?</h1>
-      <div class="kart" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><img src="img/qr-uygulama.png" alt="" style="width:110px;image-rendering:pixelated"><div style="flex:1;min-width:220px"><h2>📱 Telefona uygulama olarak kur</h2><p>Android için APK indirme sayfası ve kurulum adımları; iPhone için Ana Ekrana Ekle yöntemi. Tahtada açıp QR kodu telefonla okutabilirsiniz.</p><a class="dugme ana" href="uygulama.html">Kurulum sayfasını aç</a></div></div>
-      <div class="kart"><h2>1. Programı seçin</h2><p>Üst çubuktan <b>Destek 1</b>, <b>Destek 3</b> ya da <b>Kodlama</b>'yı seçin. Ders programınız (Salı ve Perşembe Destek 1 ve Destek 3, Çarşamba Kodlama) günlük planlarda kullanılır. Seçim bu bilgisayarda hatırlanır. Bugünün tarihine göre içinde bulunulan hafta otomatik açılır (<b>Bu Hafta</b>).</p></div>
-      <div class="kart"><h2>2. Haftayı açın</h2><ol>
+    $("#sahne").innerHTML = `${hero("kitap", "Nasıl Kullanılır?", "Program seçimi, haftalık ekranlar, yazdırma ve telefona kurulum için kısa rehber.", "", "soru")}<div class="nasil">
+      <div class="kart" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><img src="img/qr-uygulama.png" alt="" style="width:110px;image-rendering:pixelated"><div style="flex:1;min-width:220px"><h2>${resim("telefon", 34)}Telefona uygulama olarak kur</h2><p>Android için APK indirme sayfası ve kurulum adımları; iPhone için Ana Ekrana Ekle yöntemi. Tahtada açıp QR kodu telefonla okutabilirsiniz.</p><a class="dugme ana" href="uygulama.html">Kurulum sayfasını aç</a></div></div>
+      <div class="kart"><h2><i class="adim">1</i>Programı seçin</h2><p>Menünün üstünden <b>Destek 1</b>, <b>Destek 3</b> ya da <b>Kodlama</b>'yı seçin. Ders programınız (Salı ve Perşembe Destek 1 ve Destek 3, Çarşamba Kodlama) günlük planlarda kullanılır. Seçim bu bilgisayarda hatırlanır. Bugünün tarihine göre içinde bulunulan hafta otomatik açılır (<b>Bu Hafta</b>).</p></div>
+      <div class="kart"><h2><i class="adim">2</i>Haftayı açın</h2><ol>
         <li><b>Kazanım ve Etkinlik:</b> Öğrenme çıktılarını tek dokunuşla kopyalayın (deftere, e-Okul'a). Büyük soru, giriş, ders ders akış, ölçme ve farklılaştırma burada.</li>
         <li><b>Günlük Plan:</b> Ders gününü seçin, yazdırın ya da “PDF olarak kaydet” deyin. Öğretmen, okul ve müdür adı Ayarlar'dan gelir. Tatil günleri listede çıkmaz.</li>
         <li><b>Öğrenci Sunumu:</b> Tahtada tam ekran açılır. Ok tuşları ya da dokunma ile ilerlenir; ⏱ zamanlayıcı ve ✎ tahtaya yazma sunumun içinde.</li>
         <li><b>Çalışma Kâğıtları:</b> Destek 3 için etkinlik kitabınızın ilgili hafta ekleri ayrı PDF olarak açılır. Destek 1'de MEB materyalindeki etkinlik sayfaları, materyali olmayan haftalarda ise plana göre hazırlanmış A4 çalışma kâğıtları basılır.</li>
         <li><b>Belirli Gün & AB:</b> O haftaya denk gelen MEB belirli günleri ile Avrupa ve dünya etkinlikleri.</li></ol></div>
-      <div class="kart"><h2>3. Yazdırma ipucu</h2><p>Yazdır penceresinde <b>Kenar boşlukları: Yok</b> ve <b>Arka plan grafikleri: Açık</b> seçin; sayfa A4 dikey ayarlıdır.</p></div>
-      <div class="kart"><h2>Kaynaklar</h2><p>Yıllık planlar: 2026-2027 Destek 1 ve Destek 3 yıllık planları. Etkinlikler: Destek Eğitimi 3 Birleşik Etkinlik Kitabı; MEB BİLSEM Destek Eğitim Programı 1-2 yardımcı ders materyali. Takvim: ${esc(TK.kaynak)}. Tarihi henüz kesinleşmemiş uluslararası etkinlikler “tarih teyit edilecek” etiketiyle gösterilir.</p>
-      <div class="dugmeler"><a class="dugme" href="pdf/Destek3-Etkinlik-Kitabi.pdf" target="_blank">Destek 3 etkinlik kitabının tamamı (PDF)</a></div></div></div>`;
+      <div class="kart"><h2><i class="adim">3</i>Yazdırma ipucu</h2><p>Yazdır penceresinde <b>Kenar boşlukları: Yok</b> ve <b>Arka plan grafikleri: Açık</b> seçin; sayfa A4 dikey ayarlıdır.</p></div>
+      <div class="kart"><h2><i class="adim">4</i>Arama, bildirim ve tema</h2><p>Üstteki arama kutusu bütün haftalarda, özel günlerde, projelerde ve etkinliklerde arar. Zil; bugünkü dersleri, yaklaşan özel günleri ve proje son tarihlerini gösterir. Ay ve güneş düğmesi koyu temayı açar. Hafta kartlarındaki yıldızla işaretlediğiniz haftalar bu cihazda saklanır.</p></div></div>`;
+  }
+
+  function kaynaklarSayfa() {
+    $("#sahne").innerHTML = `${hero("kitap", "Kaynaklar", "Planların, etkinliklerin ve takvimin dayandığı belgeler.")}<div class="nasil">
+      <div class="kart"><h2>${resim("takvim", 34)}Yıllık planlar ve takvim</h2><p>2026-2027 Destek 1 ve Destek 3 yıllık planları. Takvim: ${esc(TK.kaynak)}. Tarihi henüz kesinleşmemiş uluslararası etkinlikler “tarih teyit edilecek” etiketiyle gösterilir.</p></div>
+      <div class="kart"><h2>${resim("form", 34)}Etkinlikler</h2><p>Destek Eğitimi 3 Birleşik Etkinlik Kitabı; MEB BİLSEM Destek Eğitim Programı 1-2 yardımcı ders materyali.</p>
+      <div class="dugmeler"><a class="dugme ana" href="pdf/Destek3-Etkinlik-Kitabi.pdf" target="_blank">Destek 3 etkinlik kitabının tamamı (PDF)</a></div></div></div>`;
   }
 
   // ---------- yazdırma ----------
@@ -2246,7 +2372,7 @@
   });
   function sayacGuncelle() { for (const k of GRUP_PLAN) { const n = $("#ayarlar form").elements["ogr_" + k].value.split("\n").filter((x) => x.trim()).length; $("#say_" + k).textContent = `${n} öğrenci`; } }
   $("#ayarlar form").addEventListener("input", sayacGuncelle);
-  $("#btnAyar").onclick = ayarAc;
+  $("#btnAyar").onclick = $("#btnKisi").onclick = ayarAc;
   $("#btnTam").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
   planSec(plan);

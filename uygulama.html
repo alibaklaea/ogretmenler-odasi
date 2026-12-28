@@ -2,52 +2,52 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1c2230">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e2750">
 <title>Öğretmenler Odası · Telefona Kur</title>
 <link rel="icon" href="img/ikon-192.png">
 <link rel="stylesheet" href="css/masa.css">
-<style>
-  .kur { max-width: 980px; margin: 0 auto; padding: 28px 18px 60px; }
-  .kur-bas { display: flex; gap: 18px; align-items: center; margin-bottom: 22px; }
-  .kur-bas img { width: 84px; height: 84px; border-radius: 20px; }
-  .kur-bas h1 { margin: 0; }
-  .kur-izgara { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
-  .kur .indir { display: flex; justify-content: center; font-size: 1.25rem; padding: 18px; width: 100%; }
-  .kur ol li { margin-bottom: 10px; }
-  .qr { text-align: center; }
-  .qr img { width: 100%; max-width: 300px; image-rendering: pixelated; }
-  @media (max-width: 760px) { .kur-izgara { grid-template-columns: 1fr; } .qr { display: none; } }
-</style>
+<link rel="stylesheet" href="css/tema.css">
+<script>if (localStorage.getItem("masa.tema") === "koyu") document.documentElement.dataset.tema = "koyu";</script>
 </head>
 <body>
-<div class="kur">
-  <div class="kur-bas"><img src="img/ikon-192.png" alt=""><div><h1>Öğretmenler Odası</h1><p class="not" style="margin:4px 0 0">Akıl ve Zeka Oyunları Atölyesi · Android uygulaması · sürüm 1.0.0 · 1 MB</p></div></div>
+<header class="cubuk"><div class="cubuk-bas"><div class="cubuk-ad">Telefona Kur</div></div></header>
+<main class="kur">
+  <div class="ust-baslik hero kur-bas"><span class="hero-resim"><img src="img/ikon-192.png" alt=""></span><div class="hero-yazi"><h1>Öğretmenler Odası</h1><p>Akıl ve Zeka Oyunları Atölyesi · Android uygulaması · sürüm 1.0.0 · 1 MB</p></div><span class="hero-sag" data-rs="telefon" data-boy="84"></span></div>
   <div class="kur-izgara">
     <div>
-      <div class="kart" style="margin-bottom:16px">
-        <h2>Android telefon ve tablet</h2>
+      <div class="kart">
+        <h2><span data-rs="telefon" data-boy="34"></span> Android telefon ve tablet</h2>
         <a class="dugme ana indir" href="apk/OgretmenlerOdasi.apk" download>⬇ Uygulamayı indir (APK)</a>
-        <ol style="margin-top:16px">
+        <ol class="kur-adim">
           <li><b>İndir</b> düğmesine dokun. Chrome “Bu dosya zararlı olabilir” derse <b>Yine de indir</b> de.</li>
           <li>İndirme bitince bildirimden ya da <b>Dosyalar → İndirilenler</b>'den <b>OgretmenlerOdasi.apk</b>'ya dokun.</li>
           <li>“Bilinmeyen uygulamaları yükle” izni istenirse <b>Ayarlar</b>'a gir, Chrome (ya da Dosyalar) için <b>Bu kaynaktan izin ver</b>'i aç ve geri dön.</li>
           <li><b>Yükle</b>'ye dokun. Play Protect uyarı verirse <b>Ayrıntılar → Yine de yükle</b> de. (Uygulama Google Play'de olmadığı için bu uyarı normaldir.)</li>
-          <li>Ana ekranda <b>Öğretmenler Odası</b> simgesi belirir. İlk açılışta ⚙ Ayarlar'dan adını ve grup listelerini gir.</li>
+          <li>Ana ekranda <b>Öğretmenler Odası</b> simgesi belirir. İlk açılışta Menü → <b>Ayarlar</b>'dan adını ve grup listelerini gir.</li>
         </ol>
-        <p class="not">Android 7.0 ve üstü gerekir. Uygulama telefondaki Chrome ile çalışır; sesli anlatım, yazdırma ve PDF indirme Chrome'daki gibi çalışır. Site güncellendikçe uygulama da kendiliğinden güncellenir; yeniden kurmak gerekmez.</p>
+        <p class="not kur-bilgi">Android 7.0 ve üstü gerekir. Uygulama telefondaki Chrome ile çalışır; sesli anlatım, yazdırma ve PDF indirme Chrome'daki gibi çalışır. Site güncellendikçe uygulama da kendiliğinden güncellenir; yeniden kurmak gerekmez.</p>
       </div>
-      <div class="kart" style="margin-bottom:16px" id="tahta">
-        <h2>Akıllı tahta: internetsiz uygulama</h2>
+      <div class="kart" id="tahta">
+        <h2><span data-rs="tahta" data-boy="34"></span> Akıllı tahta: internetsiz uygulama</h2>
         <p>İnternet olmadan çalışır. Dokunarak etkinlikler, Çocuk Kulübü sunumları, videolar ve serbest satranç tahtası içindedir. Bu dosyaları evde indirip tahtaya flash bellekle götürün.</p>
         <a class="dugme ana indir" href="apk/akil-oyunlari-tahtasi.deb" download>⬇ Pardus tahta için (DEB, 55 MB)</a>
         <ol style="margin-top:12px"><li>DEB dosyasını flash belleğe kopyalayın, belleği tahtaya takın.</li><li>Dosyaya çift dokunun, Pardus Yazılım ile <b>Kur</b> deyin. Parola isterse okulun yönetici parolası gerekir.</li><li>Uygulamalar menüsünden <b>Akıl Oyunları Tahtası</b>'nı açın.</li></ol>
-        <p class="not">Kurulum izni yoksa aşağıdaki ZIP'i tahtada bir klasöre çıkarıp <b>index.html</b> dosyasını tarayıcıda açın; kurulum gerekmez. İnternet varsa <a href="index.html#dokun">online sürümü</a> tarayıcıda açmanız yeter.</p>
+        <p class="not" style="margin-bottom:12px">Kurulum izni yoksa aşağıdaki ZIP'i tahtada bir klasöre çıkarıp <b>index.html</b> dosyasını tarayıcıda açın; kurulum gerekmez. İnternet varsa <a href="index.html#dokun">online sürümü</a> tarayıcıda açmanız yeter.</p>
         <a class="dugme indir" href="apk/AkilOyunlariTahtasi.apk" download>⬇ Android tahta için (APK, 56 MB)</a>
         <ol style="margin-top:12px"><li>APK'yı flash belleğe kopyalayın, belleği tahtaya takın.</li><li>Tahtada dosya yöneticisini açıp APK'ya dokunun. Bilinmeyen kaynak izni sorulursa izin verin.</li><li><b>Akıl Oyunları Tahtası</b> simgesine dokunun.</li></ol>
         <a class="dugme indir" href="apk/AkilOyunlariTahtasi-Windows.zip" download>⬇ Windows tahta için ya da kurulumsuz (ZIP, 55 MB)</a>
         <ol style="margin-top:12px"><li>ZIP'i flash belleğe kopyalayın, tahtada bir klasöre çıkarın.</li><li><b>TAHTADA-AC</b> dosyasına çift dokunun.</li></ol>
         <p class="not">Kurulum engelliyse (okul yönetimi kilidi) okulun BT sorumlusundan izin isteyin. Android 7.0 ve üstü sanal tahtada denendi.</p>
+      </div>
+    </div>
+    <div>
+      <div class="kart qr">
+        <h2>Telefonla okut</h2>
+        <p class="not">Bu sayfayı akıllı tahtada açın; öğretmenler telefon kamerasıyla okutup indirsin.</p>
+        <img src="img/qr-uygulama.png" alt="Uygulama indirme sayfası QR kodu">
+        <p style="overflow-wrap:anywhere"><b>alibaklaea.github.io/ogretmenler-odasi/uygulama.html</b></p>
+        <a class="dugme" href="./">‹ Siteye dön</a>
       </div>
       <div class="kart">
         <h2>iPhone ve iPad</h2>
@@ -55,14 +55,9 @@
         <ol><li>Safari'de <a href="./">siteyi</a> aç.</li><li>Alttaki <b>Paylaş</b> (□↑) düğmesine dokun.</li><li><b>Ana Ekrana Ekle</b>'yi seç. Simge uygulama gibi açılır.</li></ol>
       </div>
     </div>
-    <div class="kart qr">
-      <h2>Telefonla okut</h2>
-      <p class="not">Bu sayfayı akıllı tahtada açın; öğretmenler telefon kamerasıyla okutup indirsin.</p>
-      <img src="img/qr-uygulama.png" alt="Uygulama indirme sayfası QR kodu">
-      <p class="not">alibaklaea.github.io/ogretmenler-odasi/uygulama.html</p>
-      <a class="dugme" href="./">‹ Siteye dön</a>
-    </div>
   </div>
-</div>
+</main>
+<script src="js/arayuz.js"></script>
+<script>ARAYUZ.kur(false); ARAYUZ.simgele(); ARAYUZ.aktif("uygulama.html");</script>
 </body>
 </html>

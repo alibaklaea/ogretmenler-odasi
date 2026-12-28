@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c2230">
+<meta name="theme-color" content="#0e2750">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Öğretmenler Odası">
@@ -11,38 +11,28 @@
 <link rel="apple-touch-icon" href="img/ikon-192.png">
 <title>Öğretmenler Odası · Akıl ve Zeka Oyunları Atölyesi</title>
 <link rel="stylesheet" href="css/masa.css">
+<link rel="stylesheet" href="css/tema.css">
+<script>if (localStorage.getItem("masa.tema") === "koyu") document.documentElement.dataset.tema = "koyu";</script>
 </head>
 <body>
-<header class="ust">
-  <a class="marka" href="#plan" title="Ana sayfa">
-    <span class="marka-isaret" aria-hidden="true">▦</span>
-    <span><b>Öğretmenler Odası</b><small>Akıl ve Zeka Oyunları Atölyesi · 2026-2027</small></span>
-  </a>
-  <div class="plan-sec" role="tablist" aria-label="Program seçimi">
-    <button data-plan="D1" role="tab">Destek 1</button>
-    <button data-plan="D3" role="tab">Destek 3</button>
-    <button data-plan="KOD" role="tab">Kodlama</button>
+<header class="cubuk">
+  <div id="cubukBas" class="cubuk-bas"></div>
+  <div class="cubuk-ara" role="search">
+    <span data-ik="ara"></span>
+    <input id="ara" type="search" placeholder="Plan, tema veya etkinlik ara…" aria-label="Plan, tema veya etkinlik ara" aria-controls="araSonuc" aria-expanded="false" autocomplete="off">
+    <div id="araSonuc" class="acilir" hidden></div>
   </div>
-  <nav class="menu">
-    <a href="#plan"><span class="m-ikon">▤</span>Yıllık Plan</a>
-    <a href="#bu-hafta" class="vurgu"><span class="m-ikon">★</span>Bu Hafta</a>
-    <a href="#gunler"><span class="m-ikon">◷</span>Belirli Gün & AB</a>
-    <a href="#projeler"><span class="m-ikon">◆</span>Projeler</a>
-    <a href="#kulup"><span class="m-ikon">♞</span>Çocuk Kulübü</a>
-    <a href="#pano"><span class="m-ikon">▦</span>Pano</a>
-    <a href="#formlar"><span class="m-ikon">📝</span>Proje Formları</a>
-    <a href="#dokun" class="vurgu"><span class="m-ikon">☝</span>Dokunarak Etkinlik</a>
-    <a href="#canva"><span class="m-ikon">✦</span>Canva</a>
-    <a href="#araclar"><span class="m-ikon">⏱</span>Tahta Araçları</a>
-    <a href="#nasil"><span class="m-ikon">?</span>Nasıl Kullanılır?</a>
-  </nav>
-  <div class="ust-sag">
-    <button id="btnAyar" class="ikon" title="Ayarlar (öğretmen, okul, sınıf listesi)">⚙</button>
-    <button id="btnTam" class="ikon" title="Tam ekran">⛶</button>
+  <div class="cubuk-sag">
+    <div class="zil-kutu">
+      <button type="button" id="btnZil" class="cubuk-dugme" title="Bugün ve yaklaşanlar" aria-label="Bugün ve yaklaşanlar" aria-expanded="false" aria-controls="zilPanel"><span data-ik="zil" data-boy="28"></span></button>
+      <div id="zilPanel" class="acilir" hidden></div>
+    </div>
+    <button type="button" id="btnTema" class="tema-dugme" title="Açık / koyu tema" aria-label="Açık ya da koyu temaya geç"><span data-ik="gece"></span><span data-ik="gunduz" data-boy="19"></span></button>
+    <button type="button" id="btnTam" class="cubuk-dugme" title="Tam ekran" aria-label="Tam ekran"><span data-ik="tam" data-boy="24"></span></button>
+    <button type="button" id="btnKisi" class="kisi-dugme" aria-label="Ayarlar"></button>
   </div>
 </header>
 
-<div id="bugun" class="bugun-serit"></div>
 <main id="sahne"></main>
 
 <!-- tahta modu: öğrenci sunumu -->
@@ -114,6 +104,8 @@
 <script src="js/kulup-hafta.js"></script>
 <script src="js/tazof-kurallar.js"></script>
 <script src="js/proje-formlari.js"></script>
+<script src="js/arayuz.js"></script>
+<script>ARAYUZ.kur(true); ARAYUZ.simgele();</script>
 <script src="js/masa.js"></script>
 </body>
 </html>

@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b7a55">
+<meta name="theme-color" content="#0e2750">
 <link rel="icon" href="img/ikon-192.png">
 <title>Ders Tekrarı · Devreni Kendin Kur</title>
+<link rel="stylesheet" href="css/tema.css">
+<script>try { if (localStorage.getItem("masa.tema") === "koyu") document.documentElement.dataset.tema = "koyu"; } catch (e) { }</script>
 <style>
-:root { --zemin: #f4f6f3; --kart: #fff; --yazi: #1f2933; --soluk: #5f6b76; --vurgu: #0b7a55; --hata: #d6336c; --cizgi: #dfe3e8; }
+:root { --kart: #fff; --yuzey: #fff; --murekkep: #0b1033; --soluk: #48527c; --vurgu: #058371; --kagit: #f4f6fb; --cizgi: #dfe4f1; --hata: #d6336c; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--zemin); color: var(--yazi); }
+body { margin: 0; font-family: "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--kagit); color: var(--murekkep); }
 header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--vurgu); color: #fff; flex-wrap: wrap; }
 header h1 { font-size: 18px; margin: 0; flex: 1; min-width: 200px; }
 header small { opacity: .85; }
@@ -20,13 +22,14 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; pa
 .kart { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 14px; padding: 12px 14px; }
 .kart h2 { font-size: 16px; margin: 0 0 8px; }
 .arac { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-button { font: inherit; cursor: pointer; border: 1px solid var(--cizgi); background: #fff; border-radius: 10px; padding: 8px 12px; color: var(--yazi); }
+button { font: inherit; cursor: pointer; border: 1px solid var(--cizgi); background: var(--yuzey); border-radius: 10px; padding: 8px 12px; color: var(--murekkep); }
 button:hover { border-color: var(--vurgu); }
 button.secili { background: var(--vurgu); color: #fff; border-color: var(--vurgu); }
 button.ana { background: var(--vurgu); color: #fff; border-color: var(--vurgu); font-weight: 700; font-size: 17px; padding: 10px 18px; }
 button.ana:disabled { opacity: .5; cursor: default; }
 .renk { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #adb5bd; }
-.renk.secili { box-shadow: 0 0 0 3px var(--yazi); }
+.renk.secili { box-shadow: 0 0 0 3px var(--murekkep); }
+#ipucu, #sonuc .hata, #sonuc .iyi, .belge { color: #1f2933; }
 #ipucu { font-size: 15px; background: #fff9db; border: 1px solid #ffe066; padding: 8px 12px; border-radius: 10px; min-height: 40px; }
 #ipucu.ipucu-hata { position: sticky; top: 6px; z-index: 5; box-shadow: 0 6px 18px rgba(166,30,77,.25); background: #fff0f6; border: 2px solid #d6336c; color: #a61e4d; font-size: 17px; animation: uyariGel .5s; }
 #ipucu.ipucu-hata button { margin-left: 8px; background: #d6336c; color: #fff; border-color: #d6336c; font-weight: 700; padding: 6px 12px; }
@@ -52,12 +55,23 @@ details summary { cursor: pointer; font-weight: 700; }
 .adlar button { font-size: 20px; padding: 12px 20px; min-width: 110px; }
 .isik-satir { display: flex; align-items: center; gap: 8px; } .isik-satir input { flex: 1; height: 34px; accent-color: #f59f00; } .isik-satir button { font-size: 24px; padding: 6px 12px; }
 #isikDeger { font-weight: 700; margin-top: 6px; }
-.liste a { display: block; padding: 10px 12px; border: 1px solid var(--cizgi); border-radius: 10px; margin: 6px 0; text-decoration: none; color: inherit; background: #fff; }
+.liste a { display: flex; align-items: center; padding: 13px 16px; border: 1px solid var(--cizgi); border-radius: 12px; margin: 10px 0; text-decoration: none; color: inherit; background: var(--yuzey); font-weight: 600; }
+.liste a:hover { border-color: var(--vurgu); }
+.liste a::after { content: "▶"; display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; margin-left: auto; padding-left: 2px; border-radius: 50%; background: var(--vurgu); color: #fff; font-size: 13px; }
+.ogr:empty { display: none; }
+/* hafta listesi: site menüsüyle birlikte açılır */
+.kabuklu header { margin: 18px 26px 0; padding: 18px 24px; border-radius: 16px; background: linear-gradient(90deg, #046b5d, #058a6f); }
+.kabuklu header h1 { font-size: 24px; }
+.kabuklu .giris { max-width: none; margin: 16px 26px 100px; padding: 22px 26px; }
+.kabuklu .giris h2 { font-size: 22px; }
+@media (max-width: 760px) { .kabuklu header { margin: 12px 12px 0; padding: 14px 16px; } .kabuklu header h1 { font-size: 19px; } .kabuklu .giris { margin: 12px 12px 100px; padding: 16px; } }
 </style>
 </head>
 <body>
 <header><h1>🔌 Ders Tekrarı · Devreni Kendin Kur <small id="baslikHafta"></small><span class="imza">Öğretmenler Odası · Ali Bakla</span></h1><span class="ogr" id="ogrAd"></span></header>
 <div id="kok"></div>
+<script src="js/arayuz.js"></script>
+<script>if (window.ARAYUZ && !/[?&]h=/.test(location.search)) { ARAYUZ.kur(false); ARAYUZ.aktif("tekrar.html"); } // öğrenci devre ekranında menü yok: yer devreye kalsın</script>
 <script src="js/devre.js"></script>
 <script src="js/kodlar.js"></script>
 <script src="js/tekrar.js"></script>
