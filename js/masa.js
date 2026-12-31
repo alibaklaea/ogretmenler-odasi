@@ -879,6 +879,7 @@
     else if (yol === "kulup") kulupSayfa(a1 || "AKIL", a2);
     else if (yol === "pano") panoSayfa(a1, a2);
     else if (yol === "formlar") formlarSayfa();
+    else if (yol === "kagit") kagitSayfa(a1);
     else if (yol === "dokun") dokunSayfa(a1 && decodeURIComponent(a1), a2);
     else if (yol === "dokun-serbest") { dokunSayfa(); serbest = null; sunumAc([serbestSlayt()], 0, "Satranç tahtası"); }
     else if (yol === "projeler") projelerSayfa(a1 || "teknofest");
@@ -2075,6 +2076,69 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿", h], { type: "application/msword" }));
     a.download = `${P.tur}_${P.id}_Proje_Formu.doc`; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
+  // ---------- kâğıt kalem oyunları ----------
+  // Veri büyük olduğu için yalnız bu sayfa açılınca yüklenir (js/kagit-kalem-veri.js; üreten: sinif_yap.py).
+  let kkYukleniyor = null;
+  function kkVeri() {
+    if (window.KAGIT_KALEM) return Promise.resolve();
+    if (!kkYukleniyor) kkYukleniyor = new Promise((tamam, hata) => {
+      const s = document.createElement("script"); s.src = "js/kagit-kalem-veri.js";
+      s.onload = tamam; s.onerror = () => { kkYukleniyor = null; s.remove(); hata(); }; document.head.append(s);
+    });
+    return kkYukleniyor;
+  }
+  const KK_DUZEY = ["", "Başlangıç", "Orta", "İleri"];
+  const kkPdf = (ad) => `pdf/kagit-kalem/${ad}.pdf`;
+  const kkIpucu = (q) => q.ipucu.length ? `<ol class="kk-ipucu">${q.ipucu.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : "";
+  function kkSlaytlar(o) {
+    const E = (t) => `<div class="etiket">${esc(o.ad)} · ${t}</div>`;
+    const ikili = (cizim, yazi) => `<div class="kk-slayt"><div class="kk-cizim">${cizim}</div><div class="kk-yazi">${yazi}</div></div>`;
+    const liste = (tur, t, L) => sl("liste", `${E(t)}<ul class="kk-${tur}">${L.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`, `${t}. ${L.join(" ")}`);
+    return [
+      sl("kapak", `<div class="etiket">Kâğıt Kalem Oyunları</div><h1>${esc(o.ad)}</h1><div class="kapak-alt"><span>${esc(o.beceri)}</span></div>`, `Bugünkü kâğıt kalem oyunumuz: ${o.ad}.`),
+      sl("bilgi", `${E("Nereden geliyor?")}<h2 class="kk-orta">${esc(o.koken)}</h2>`, o.koken),
+      sl("bilgi", E("Oyunun amacı") + ikili(o.ornek.cozum, `<p>${esc(o.mantik)}</p>`), o.mantik),
+      liste("yap", "Nasıl oynanır?", o.yap), liste("yapma", "Bunlara dikkat!", o.yapma),
+      sl("bilgi", E("Örnek bulmaca") + ikili(o.ornek.soru, `<h2>Birlikte çözelim</h2><p>${esc(o.ornek.not_ || "Sence nereden başlamalıyız?")}</p>${kkIpucu(o.ornek)}`), "Örnek bulmacayı birlikte çözelim. Sence nereden başlamalıyız?"),
+      ...o.adim.map(([c, y], i) => sl("bilgi", E(`Çözüm · Adım ${i + 1} / ${o.adim.length}`) + ikili(c, `<p>${y}</p>`), duzMetin(y))),
+      sl("bilgi", E("Örneğin çözümü") + ikili(o.ornek.cozum, `<h2>Bitti!</h2>${o.ornek.cevap ? `<p><b>Cevap: ${esc(o.ornek.cevap)}</b></p>` : ""}<p>Bütün kuralları tek tek kontrol edelim.</p>`), "Bulmacayı çözdük. Şimdi bütün kuralları tek tek kontrol edelim."),
+      liste("yol", "Çözüm yolu", o.yol),
+      sl("bilgi", E("Sıra sizde") + ikili(o.birlikte.soru, `<h2>Tahtaya kim gelmek ister?</h2><p>${esc(o.birlikte.not_ || "Her adımda nedenini söyle.")}</p>${kkIpucu(o.birlikte)}<div class="dusun" data-sayac="90">Düşünme süresi: 90 sn</div>`), "Sıra sizde. Önce sessizce düşünün, sonra tahtada birlikte çözelim."),
+      sl("bilgi", E("Sıra sizde · Çözüm") + ikili(o.birlikte.cozum, `<h2>Çözüm</h2>${o.birlikte.cevap ? `<p><b>Cevap: ${esc(o.birlikte.cevap)}</b></p>` : ""}<p>Sen hangi kareden başladın? Neden?</p>`), "İşte çözüm. Sen hangi kareden başladın? Neden?"),
+      liste("yol", "Kâğıda geçiyoruz", ["1. ve 2. bulmacayla ısın.", "Arka sayfada 3, 4, 5 ve yıldızlı 6. bulmacayı çöz.", "Bitirince arkadaşınla karşılaştır; farklı çıkan yerde kuralı oku.", "Erken bitirdiysen usta kâğıdını iste."]),
+      sl("bilet", `<div class="etiket">Çıkış bileti</div><div class="bilet"><div><b>1</b><p>Oyunun en önemli kuralı</p></div><div><b>2</b><p>İlk baktığım yer</p></div><div><b>3</b><p>Arkadaşıma vereceğim taktik</p></div></div>`, "Çıkış bileti: Oyunun en önemli kuralını, ilk baktığın yeri ve arkadaşına vereceğin bir taktiği söyle.")];
+  }
+  function kagitSayfa(id) {
+    if (!window.KAGIT_KALEM) $("#sahne").innerHTML = `<p class="not">Kâğıt kalem oyunları yükleniyor…</p>`;
+    kkVeri().then(() => { if (location.hash.startsWith("#kagit")) kagitCiz(id); })
+      .catch(() => { $("#sahne").innerHTML = `<div class="uyari">Oyunlar yüklenemedi. İnternet bağlantısını kontrol edip sayfayı yenileyin.</div>`; });
+  }
+  function kagitCiz(id) {
+    const K = window.KAGIT_KALEM, o = K.find((x) => x.id === id);
+    const dugmeler = (x, kucuk) => `<button class="dugme ${kucuk ? "kucuk" : ""} ana" data-kk-sun="${x.id}">Tahtada öğret</button><a class="dugme ${kucuk ? "kucuk" : ""}" href="${kkPdf(x.pdf)}" target="_blank" rel="noopener">Etkinlik kâğıdı</a>`;
+    if (!o) {
+      $("#sahne").innerHTML = `${hero("oruntu", "Kâğıt Kalem Oyunları", "Dünyadan 15 mantık bulmacası. Her oyun için tahtada adım adım anlatım, 40 dakikalık ders akışı ve siyah-beyaz basılan etkinlik kâğıdı var.", `<a class="dugme ana" href="${kkPdf("Tum_Kagitlar")}" target="_blank" rel="noopener">Bütün kâğıtlar (45 sayfa)</a><a class="dugme" href="${kkPdf("Cevap_Anahtari")}" target="_blank" rel="noopener">Cevap anahtarı</a>`)}
+        <p class="not">Oyunlar önerilen öğretim sırasıyla dizildi. İlk derste Kaygan Buz ya da Balon ile Gülle ile başlayın; kuralları hareketle anlatılabiliyor.</p>
+        ${[1, 2, 3].map((d) => `<h2 class="kk-bolum">${KK_DUZEY[d]}</h2><div class="kk-grid">${K.map((x, i) => x.duzey !== d ? "" : `<div class="kart kk-kart"><a class="kk-cizim" href="#kagit/${x.id}" aria-label="${esc(x.ad)} ders sayfası">${x.birlikte.soru}</a><h3><a href="#kagit/${x.id}">${i + 1}. ${esc(x.ad)}</a></h3><p>${esc(x.beceri)}</p><div class="dugmeler">${dugmeler(x, true)}<a class="dugme kucuk" href="#kagit/${x.id}">Ders akışı</a></div></div>`).join("")}</div>`).join("")}`;
+    } else {
+      const s = K[K.indexOf(o) + 1];
+      const akis = [["5 dk", "Isınma (kâğıtsız)", o.isinma], ["7 dk", "Kurallar", "Tahtada sunumu açın. Amaç, “Nasıl oynanır?” ve “Bunlara dikkat!” slaytlarını okuyun; her kuralı bir öğrenci kendi cümlesiyle tekrar etsin."],
+        ["8 dk", "Örnek çözüm", `Örneği adım adım ilerletin. Her adıma geçmeden önce “Sırada ne var, neden?” diye sorun.`], ["5 dk", "Sıra sizde", "Yeni bulmacayı öğrenciler tahtada çözsün. Kalem aracıyla (✎) çizimin üstüne yazılabilir. Çözüm bir sonraki slaytta."],
+        ["12 dk", "Etkinlik kâğıdı", "1. sayfadaki iki bulmacayı herkes çözer. Arka sayfada zorluk biraz artar; yıldızlı 6. bulmaca en zorudur. Erken bitirene usta kâğıdını verin."], ["3 dk", "Kapanış", "Çıkış biletini sözlü alın: en önemli kural, ilk bakılan yer, arkadaşa bir taktik."]];
+      $("#sahne").innerHTML = `${hero("oruntu", o.ad, o.mantik, `${dugmeler(o)}<a class="dugme" href="${kkPdf("Cevap_Anahtari")}#page=${K.indexOf(o) + 1}" target="_blank" rel="noopener">Cevaplar</a><a class="dugme" href="#kagit">Bütün oyunlar</a>`)}
+        <div class="iki-sutun"><div>
+          <div class="kart kk-ic"><h2>40 dakikalık ders akışı</h2><table class="kk-akis">${akis.map(([d, b, m]) => `<tr><td>${d}</td><td><b>${b}</b><br>${esc(m)}</td></tr>`).join("")}</table></div>
+          <div class="kart kk-ic"><h2>Örnek çözüm</h2><div class="kk-adimlar">${[[o.ornek.soru, "<b>Soru.</b> " + esc(o.ornek.not_)], ...o.adim.map(([c, y], i) => [c, `<b>Adım ${i + 1}.</b> ${y}`]), [o.ornek.cozum, `<b>Çözüm.</b> ${esc(o.ornek.cevap)}`]].map(([c, y]) => `<div><div class="kk-cizim">${c}</div><p>${y}</p></div>`).join("")}</div>${kkIpucu(o.ornek)}</div>
+        </div><div>
+          <div class="kart kk-ic"><h3>Tahtada sorun</h3><ul>${o.sorular.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><h3>En sık hata</h3><p>${esc(o.hata)}</p><p><b>Ne yapmalı?</b> ${esc(o.cozum)}</p></div>
+          <div class="kart kk-ic"><h3>Nasıl oynanır?</h3><ul class="kk-yap">${o.yap.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><h3>Dikkat!</h3><ul class="kk-yapma">${o.yapma.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+          <div class="kart kk-ic"><h3>İşe yarayan bilgiler</h3><ul>${o.bilgi.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><h3>Nereden geliyor?</h3><p>${esc(o.koken)}</p></div>
+          ${s ? `<a class="dugme" href="#kagit/${s.id}">Sıradaki oyun: ${esc(s.ad)} ›</a>` : ""}
+        </div></div>`;
+    }
+    document.querySelectorAll("[data-kk-sun]").forEach((b) => b.onclick = () => { const x = K.find((y) => y.id === b.dataset.kkSun); sunumAc(kkSlaytlar(x), 0, x.ad); });
+  }
+
   function formlarSayfa() {
     const eksik = ["D1", "D3"].filter((k) => !pfListe(k).length);
     $("#sahne").innerHTML = `${hero("form", "Proje Formları", "TEKNOFEST ve eTwinning projelerimiz, indirilen “proje formu” düzeninde. Word olarak indirin, düzenleyin, yazdırın.", `<button class="dugme ana" id="pfTum">⬇ Tümünü Word olarak indir (${PF.projeler.length})</button><button class="dugme" id="pfBas">${ikon("yazdir", 20)}Tümünü yazdır</button>`)}

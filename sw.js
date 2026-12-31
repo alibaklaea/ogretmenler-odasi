@@ -1,7 +1,7 @@
 // Çevrim dışı kullanım: uygulama kabuğu önceden, PDF ve videolar açıldıkça önbelleğe alınır.
-const SURUM = "masa-v63";
+const SURUM = "masa-v64";
 const DOSYALAR = "masa-dosyalar"; // PDF ve videolar: sürüm değişince silinmez
-const KABUK = ["./", "index.html", "css/masa.css", "css/tema.css", "js/arayuz.js", "js/plan-data.js", "js/takvim.js", "js/ozgun-etkinlikler.js", "js/hazirlik.js", "js/gunler.js", "js/kodlama.js", "js/devre.js", "js/kodlar.js", "js/hexler.js", "js/yukleyici.js", "js/projeler.js", "js/etwinning-plan.js", "js/teknofest-plan.js", "js/canva.js", "js/kulup.js", "js/kulup-satranc.js", "js/kulup-etkinlik.js", "js/kulup-banka.js", "js/kulup-banka-satranc.js", "js/kulup-hafta.js", "js/tazof-kurallar.js", "js/proje-formlari.js", "js/masa.js",
+const KABUK = ["./", "index.html", "css/masa.css", "css/tema.css", "js/arayuz.js", "js/plan-data.js", "js/takvim.js", "js/ozgun-etkinlikler.js", "js/hazirlik.js", "js/gunler.js", "js/kodlama.js", "js/devre.js", "js/kodlar.js", "js/hexler.js", "js/yukleyici.js", "js/projeler.js", "js/etwinning-plan.js", "js/teknofest-plan.js", "js/canva.js", "js/kulup.js", "js/kulup-satranc.js", "js/kulup-etkinlik.js", "js/kulup-banka.js", "js/kulup-banka-satranc.js", "js/kulup-hafta.js", "js/tazof-kurallar.js", "js/proje-formlari.js", "js/masa.js", "js/kagit-kalem-veri.js",
   "manifest.webmanifest", "img/ikon-192.png", "img/ikon-512.png", "img/arayuz/robot.png", "img/arayuz/calisma-masasi.png"];
 const dosyaMi = (url) => url.includes("/pdf/") || url.includes("/video/");
 

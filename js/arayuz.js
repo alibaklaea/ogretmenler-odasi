@@ -14,6 +14,7 @@ window.ARAYUZ = (function () {
     kulup: '<path d="M8.5 20.5h9M9.5 17.5h7c.5-5 1.5-6 1.5-9a6 6 0 0 0-6-5.5L11 1.5 9.5 4C7.5 5.5 5.5 9 5 11.5l1.5 2 3-1.5 2-.5c0 2.5-2 3.5-2 6zM11 7h.01"/>',
     pano: '<rect x="2.5" y="3.5" width="19" height="17" rx="2.5"/><path d="M6.5 8h5v5h-5zM14.5 8h3M14.5 11.5h3M6.5 16.5h11"/>',
     belge: '<path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8zM14 2.5V8h5.5M8.5 13h7M8.5 17h5"/>',
+    kalem: '<path d="M3 21l1.2-5L16.5 3.7a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L8 19.8zM14.5 5.7l3.8 3.8M12.5 21H21"/>',
     dokun: '<path d="M9 12.5V5a1.8 1.8 0 0 1 3.6 0v6l5.2 1.2a2.5 2.5 0 0 1 1.9 2.8l-.7 4a3 3 0 0 1-3 2.5h-3.5a4 4 0 0 1-3-1.4L5 15.5a1.7 1.7 0 0 1 2.5-2.2L9 14.5M5.8 7a5 5 0 0 1 10 0"/>',
     palet: '<path d="M12 2.5a9.5 9.5 0 1 0 0 19c1.7 0 2.3-1.2 1.9-2.5-.6-1.9.4-3.5 2.6-3.5h2c1.9 0 3-1.3 3-3.5C21.5 6.7 17.3 2.5 12 2.5zM7 12.5h.01M8.5 8h.01M13 6.5h.01M17 9.5h.01"/>',
     ekran: '<rect x="2.5" y="3.5" width="19" height="13.5" rx="2"/><path d="M12 17v3.5M8 20.5h8"/>',
@@ -131,7 +132,7 @@ window.ARAYUZ = (function () {
   // ---------- menü ----------
   const MENU = [
     ["plan", "Yıllık Plan", "plan"], ["bu-hafta", "Bu Hafta", "takvim"], ["gunler", "Belirli Gün & AB", "yildiz"], ["projeler", "Projeler", "katman"], ["kulup", "Çocuk Kulübü", "kulup"], ["pano", "Pano", "pano"],
-    ["formlar", "Proje Formları", "belge"], ["dokun", "Dokunarak Etkinlik", "dokun"], ["canva", "Canva", "palet"], ["araclar", "Tahta Araçları", "ekran"], null,
+    ["formlar", "Proje Formları", "belge"], ["dokun", "Dokunarak Etkinlik", "dokun"], ["kagit", "Kâğıt Kalem Oyunları", "kalem"], ["canva", "Canva", "palet"], ["araclar", "Tahta Araçları", "ekran"], null,
     ["tekrar.html", "Ders Tekrarı", "tekrar"], ["uygulama.html", "Telefona Kur", "telefon"], ["nasil", "Nasıl Kullanılır?", "yardim"], ["kaynaklar", "Kaynaklar", "kaynak"]
   ];
   const ALT = [["plan", "Plan", "plan"], ["bu-hafta", "Bu Hafta", "takvim"], ["dokun", "Etkinlik", "dokun"], ["kulup", "Kulüp", "kulup"]];
